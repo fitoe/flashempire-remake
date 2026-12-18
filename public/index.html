@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>闪客帝国 · FlashEmpire Remake (VectorFilm 纯矢量引擎驱动)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23e85d04'/><path d='M18 4L8 18h7l-1 10 10-14h-7l1-10z' fill='%23fff'/></svg>" />
+  <style>
+    :root {
+      --bg: #f4f1ea;
+      --surface: #ffffff;
+      --surface-2: #ece7dc;
+      --ink: #1b1917;
+      --muted: #645d54;
+      --faint: #92897d;
+      --line: #ddd6c9;
+      --accent: #e85d04;
+      --accent-dark: #c44a00;
+      --accent-soft: #fff1e6;
+      --stage: #121215;
+      --radius: 8px;
+      --font-sans: "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); min-height: 100vh; }
+
+    /* Classic FlashEmpire-inspired Top Header */
+    header {
+      background: #181614;
+      color: #f8f5ef;
+      border-bottom: 3px solid var(--accent);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+    .header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 20px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: inherit;
+    }
+    .brand-bolt {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      background: linear-gradient(135deg, #ff7b00, #d9480f);
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 18px;
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(232, 93, 4, 0.4);
+    }
+    .brand-title { font-size: 18px; font-weight: 800; letter-spacing: 0.5px; }
+    .brand-sub { font-size: 11px; color: #b7afa4; font-family: var(--font-mono); }
+
+    nav { display: flex; gap: 6px; }
+    .nav-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: #d6cfc5;
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .nav-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .nav-btn.active { background: var(--accent); color: #fff; }
+
+    .hero {
+      background: linear-gradient(120deg, #211d1a 0%, #2d221b 60%, #3d2210 100%);
+      color: #faf6f0;
+      border-bottom: 1px solid #352c25;
+    }
+    .hero-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 26px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .hero h1 { font-size: 24px; font-weight: 800; margin-bottom: 6px; }
+    .hero p { font-size: 14px; color: #cfc6ba; max-width: 680px; line-height: 1.6; }
+    .hero-stats { display: flex; gap: 18px; }
+    .stat-box {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 10px 16px;
+      border-radius: 8px;
+      text-align: center;
+      min-width: 104px;
+    }
+    .stat-num { font-size: 20px; font-weight: 800; color: #ff922b; font-family: var(--font-mono); }
+    .stat-label { font-size: 11px; color: #c7bfb4; margin-top: 2px; }
+
+    main { max-width: 1240px; margin: 0 auto; padding: 22px 20px 60px; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+    .tab {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .search-input {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 13px;
+      min-width: 240px;
+      color: var(--ink);
+    }
+
+    /* Works Grid */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s, border-color 0.15s;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+      box-shadow: 0 8px 20px rgba(27, 25, 23, 0.08);
+    }
+    .thumb {
+      position: relative;
+      aspect-ratio: 16 / 10;
+      background: var(--stage);
+      overflow: hidden;
+    }
+    .thumb canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .thumb-loading {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: #a8a29e;
+      font-size: 12px;
+      background: rgba(18, 18, 21, 0.85);
+    }
+    .badge-cat {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(24, 22, 20, 0.82);
+      color: #ff922b;
+      border: 1px solid rgba(255, 146, 43, 0.35);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .card-body { padding: 12px 14px; }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 6px;
+    }
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    /* History Table */
+    .history-panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 14px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { background: var(--surface-2); font-weight: 700; color: var(--muted); }
+    tr:hover td { background: var(--accent-soft); }
+    .rank-badge {
+      display: inline-block;
+      min-width: 28px;
+      text-align: center;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--surface-2);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .rank-top { background: var(--accent); color: #fff; }
+
+    /* Engine Info */
+    .info-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 22px;
+      line-height: 1.75;
+    }
+    .info-card h2 { font-size: 18px; margin-bottom: 10px; }
+    .info-card pre {
+      background: #1b1917;
+      color: #f5efe6;
+      padding: 14px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      margin: 12px 0;
+    }
+
+    /* Theater Modal */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 13, 12, 0.78);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+    .modal.open { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border-radius: 10px;
+      width: min(960px, 100%);
+      max-height: 92vh;
+      overflow-y: auto;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+    }
+    .modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .modal-head h3 { font-size: 17px; font-weight: 800; }
+    .stage-wrap {
+      background: var(--stage);
+      display: grid;
+      place-items: center;
+      padding: 12px;
+      min-height: 360px;
+    }
+    .stage-wrap canvas {
+      max-width: 100%;
+      max-height: 58vh;
+      background: #fff;
+      border-radius: 4px;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+    }
+    .controls {
+      padding: 14px 18px;
+      background: var(--surface-2);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .controls input[type="range"] { flex: 1; min-width: 160px; accent-color: var(--accent); }
+    .btn {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      color: var(--ink);
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-dark); }
+    .modal-meta {
+      padding: 14px 18px;
+      font-size: 13px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-family: var(--font-mono);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <a class="brand" href="#">
+        <div class="brand-bolt">⚡</div>
+        <div>
+          <div class="brand-title">闪客帝国 · FlashEmpire Remake</div>
+          <div class="brand-sub">POWERED BY VECTORFILM 60FPS PURE-VECTOR ENGINE</div>
+        </div>
+      </a>
+      <nav>
+        <button class="nav-btn active" data-view="theater">闪客剧场</button>
+        <button class="nav-btn" data-view="history">帝国名录 (4906)</button>
+        <button class="nav-btn" data-view="engine">SWF → VectorFilm</button>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-inner">
+      <div>
+        <h1>致敬中国闪客时代：纯矢量重生的现代“闪客帝国”</h1>
+        <p>
+          无需 Flash 插件、无需模拟器黑盒。本站通过自研 <code>swf-to-vf</code> 管线，将经典 <code>.swf</code> 矢量图形与时间轴直接转换为
+          <strong>VectorFilm (<code>vectorfilm.scene/v0</code>)</strong> 纯矢量工程，在现代浏览器中以 60fps 无限清晰播放，并收录闪客帝国历史名录。
+        </p>
+      </div>
+      <div class="hero-stats">
+        <div class="stat-box">
+          <div class="stat-num" id="statWorks">--</div>
+          <div class="stat-label">已转换纯矢量作品</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="statHistory">4906</div>
+          <div class="stat-label">闪客帝国历史名录</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <!-- 1. Theater View -->
+    <section class="view active" id="view-theater">
+      <div class="toolbar">
+        <div class="tabs" id="catTabs">
+          <button class="tab active" data-cat="all">全部作品</button>
+          <button class="tab" data-cat="经典动画">经典动画</button>
+          <button class="tab" data-cat="闪客互动">闪客互动</button>
+          <button class="tab" data-cat="经典重制">经典重制</button>
+        </div>
+        <input class="search-input" id="searchInput" type="search" placeholder="搜索已转换作品标题…" />
+      </div>
+      <div class="grid" id="worksGrid"></div>
+    </section>
+
+    <!-- 2. FlashEmpire Historical Archive -->
+    <section class="view" id="view-history">
+      <div class="toolbar">
+        <div style="font-size:14px;color:var(--muted);">
+          展示人气 Top 500 闪客帝国历史档案（数据源自 CC BY-SA 4.0 开源项目 <code>rwv/flash-archive-project</code>）
+        </div>
+        <input class="search-input" id="historySearch" type="search" placeholder="搜索闪客帝国作品名或作者…" />
+      </div>
+      <div class="history-panel">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:72px;">排名</th>
+              <th>作品名称</th>
+              <th>闪客作者</th>
+              <th style="width:110px;">历史人气</th>
+              <th style="width:90px;">原体积</th>
+              <th>原归档 SHA256</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. Engine & Converter -->
+    <section class="view" id="view-engine">
+      <div class="info-card">
+        <h2>SWF → VectorFilm 纯矢量转换管线</h2>
+        <p>
+          不同于传统把 SWF 录成模糊 MP4 视频的做法，本项目使用 <code>tools/swf-to-vf.mjs</code> 直接解析 SWF 二进制流
+          （<code>FWS</code> / <code>CWS</code> zlib 压缩、<code>DefineShape 1-4</code> 填充/描边/二次贝塞尔曲线、<code>PlaceObject 1-3</code> 矩阵变换与时间轴帧），
+          将其无损转为 <code>vectorfilm.scene/v0</code> 纯矢量 JSON 工程，并由 <strong>VectorFilmPlayer</strong> 在 Canvas 上实时渲染。
+        </p>
+        <pre># 将任意本地 SWF 目录批量转换为 VectorFilm 纯矢量工程
+node tools/swf-to-vf.mjs ./my-swfs ./public/works</pre>
+        <p>
+          你可以在剧场中点开任意作品，点击「下载 .vf.json」直接导入 VectorFilm 引擎或用 AI 继续二创、重绘与导出 MP4/Lottie。
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Theater Modal -->
+  <div class="modal" id="theaterModal">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="modalTitle">作品播放</h3>
+        <div style="display:flex;gap:8px;">
+          <button class="btn" id="downloadVfBtn">下载 .vf.json</button>
+          <button class="btn" id="closeModalBtn">关闭</button>
+        </div>
+      </div>
+      <div class="stage-wrap">
+        <canvas id="stageCanvas" width="800" height="500"></canvas>
+      </div>
+      <div class="controls">
+        <button class="btn btn-primary" id="playToggleBtn">暂停</button>
+        <input type="range" id="scrubRange" min="0" max="10" step="0.02" value="0" />
+        <span id="timeLabel" style="font-family:var(--font-mono);font-size:12px;">0.00s / 0.00s</span>
+      </div>
+      <div class="modal-meta" id="modalMeta"></div>
+    </div>
+  </div>
+
+  <script src="./player.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const sceneCache = new Map();
+    const cardPlayers = new Map();
+    let cardObserver = null;
+    let allWorks = [];
+    let historyItems = [];
+    let activeCategory = "all";
+    let currentScene = null;
+    let currentWork = null;
+
+    const stagePlayer = new VectorFilmPlayer($("stageCanvas"), (t, dur) => {
+      $("scrubRange").max = dur || 1;
+      $("scrubRange").value = t;
+      $("timeLabel").textContent = `${t.toFixed(2)}s / ${(dur || 0).toFixed(2)}s`;
+    });
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    async function fetchScene(work) {
+      if (sceneCache.has(work.id)) return sceneCache.get(work.id);
+      const res = await fetch(`./${work.file}`);
+      if (!res.ok) throw new Error("load failed");
+      const json = await res.json();
+      sceneCache.set(work.id, json);
+      return json;
+    }
+
+    function cleanupCards() {
+      if (cardObserver) { cardObserver.disconnect(); cardObserver = null; }
+      for (const p of cardPlayers.values()) p.destroy();
+      cardPlayers.clear();
+    }
+
+    function renderWorks() {
+      cleanupCards();
+      const q = $("searchInput").value.trim().toLowerCase();
+      const filtered = allWorks.filter((w) => {
+        if (activeCategory !== "all" && w.category !== activeCategory) return false;
+        if (q && !w.title.toLowerCase().includes(q) && !w.source.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      if (!filtered.length) {
+        $("worksGrid").innerHTML = `<div style="color:var(--muted);padding:20px;">没有匹配的作品。</div>`;
+        return;
+      }
+      $("worksGrid").innerHTML = filtered.map((w) => `
+        <article class="card" data-id="${escapeHtml(w.id)}">
+          <div class="thumb">
+            <canvas width="480" height="300"></canvas>
+            <span class="badge-cat">${escapeHtml(w.category)}</span>
+            <div class="thumb-loading" data-load="${escapeHtml(w.id)}">矢量渲染中…</div>
+          </div>
+          <div class="card-body">
+            <div class="card-title" title="${escapeHtml(w.title)}">${escapeHtml(w.title)}</div>
+            <div class="card-meta">
+              <span>SWF v${w.swfVersion} · ${w.symbolsCount} 元件</span>
+              <span>${w.duration}s · ${w.sizeKB}KB</span>
+            </div>
+          </div>
+        </article>
+      `).join("");
+
+      const byId = new Map(filtered.map((w) => [w.id, w]));
+      const loadCard = (card) => {
+        if (card.dataset.loaded) return;
+        card.dataset.loaded = "1";
+        const work = byId.get(card.dataset.id);
+        const canvas = card.querySelector("canvas");
+        const loader = card.querySelector(`[data-load="${work.id}"]`);
+        fetchScene(work).then((scene) => {
+          if (!document.body.contains(canvas)) return;
+          const p = new VectorFilmPlayer(canvas);
+          p.setMuted(true);
+          const previewT = Math.min(0.6, Math.max(0, (scene.duration || 2) * 0.15));
+          p.load(scene, previewT);
+          p.pause();
+          if (loader) loader.remove();
+          cardPlayers.set(work.id, p);
+          card.addEventListener("mouseenter", () => p.play());
+          card.addEventListener("mouseleave", () => { p.pause(); p.seek(previewT); });
+        }).catch(() => {
+          if (loader) loader.textContent = "加载失败";
+        });
+      };
+
+      if ("IntersectionObserver" in window) {
+        cardObserver = new IntersectionObserver((entries) => {
+          for (const e of entries) {
+            if (!e.isIntersecting) continue;
+            cardObserver.unobserve(e.target);
+            loadCard(e.target);
+          }
+        }, { rootMargin: "160px" });
+      }
+
+      document.querySelectorAll(".card").forEach((card) => {
+        const work = byId.get(card.dataset.id);
+        card.addEventListener("click", () => openTheater(work));
+        if (cardObserver) cardObserver.observe(card);
+        else loadCard(card);
+      });
+    }
+
+    async function openTheater(work) {
+      currentWork = work;
+      $("modalTitle").textContent = `${work.title}（VectorFilm 纯矢量重制）`;
+      $("modalMeta").innerHTML = `
+        <span>来源: ${escapeHtml(work.source)}</span>
+        <span>原始格式: SWF v${work.swfVersion} (${work.compression})</span>
+        <span>分辨率: ${work.width}×${work.height} @ ${work.fps}fps</span>
+        <span>矢量元件: ${work.symbolsCount} · 图层: ${work.layersCount}</span>
+        <span>工程体积: ${work.sizeKB} KB</span>
+      `;
+      $("theaterModal").classList.add("open");
+      const scene = await fetchScene(work);
+      currentScene = scene;
+      stagePlayer.setMuted(true);
+      stagePlayer.load(scene, 0);
+      stagePlayer.play();
+      $("playToggleBtn").textContent = "暂停";
+    }
+
+    function closeTheater() {
+      stagePlayer.pause();
+      $("theaterModal").classList.remove("open");
+    }
+
+    $("closeModalBtn").addEventListener("click", closeTheater);
+    $("theaterModal").addEventListener("click", (e) => { if (e.target === $("theaterModal")) closeTheater(); });
+    $("playToggleBtn").addEventListener("click", () => {
+      const playing = stagePlayer.toggle();
+      $("playToggleBtn").textContent = playing ? "暂停" : "播放";
+    });
+    $("scrubRange").addEventListener("input", (e) => {
+      stagePlayer.pause();
+      $("playToggleBtn").textContent = "播放";
+      stagePlayer.seek(Number(e.target.value));
+    });
+    $("downloadVfBtn").addEventListener("click", () => {
+      if (!currentScene || !currentWork) return;
+      const blob = new Blob([JSON.stringify(currentScene, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${currentWork.id}.vf.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    // Tabs & Search
+    document.querySelectorAll("#catTabs .tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeCategory = btn.dataset.cat;
+        document.querySelectorAll("#catTabs .tab").forEach((x) => x.classList.toggle("active", x === btn));
+        renderWorks();
+      });
+    });
+    let searchTimer = null;
+    $("searchInput").addEventListener("input", () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(renderWorks, 250);
+    });
+
+    // History view
+    function renderHistory() {
+      const q = $("historySearch").value.trim().toLowerCase();
+      const list = historyItems.filter((it) => !q || it.name.toLowerCase().includes(q) || it.author.toLowerCase().includes(q)).slice(0, 150);
+      $("historyBody").innerHTML = list.map((it, idx) => `
+        <tr>
+          <td><span class="rank-badge ${idx < 3 ? "rank-top" : ""}">${idx + 1}</span></td>
+          <td><strong>${escapeHtml(it.name)}</strong></td>
+          <td>${escapeHtml(it.author)}</td>
+          <td style="font-family:var(--font-mono);color:var(--accent-dark);font-weight:700;">${it.popularity.toLocaleString()}</td>
+          <td style="font-family:var(--font-mono);">${it.sizeKB} KB</td>
+          <td style="font-family:var(--font-mono);color:var(--faint);">${escapeHtml(it.sha256)}…</td>
+        </tr>
+      `).join("");
+    }
+    let histTimer = null;
+    $("historySearch").addEventListener("input", () => {
+      clearTimeout(histTimer);
+      histTimer = setTimeout(renderHistory, 250);
+    });
+
+    // View Switching
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.view;
+        document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${target}`));
+        if (target === "history" && historyItems.length === 0) {
+          fetch("./flashempire-history.json").then((r) => r.json()).then((d) => {
+            historyItems = d.items || [];
+            if (d.totalArchived) $("statHistory").textContent = d.totalArchived;
+            renderHistory();
+          });
+        }
+      });
+    });
+
+    // Init
+    fetch("./catalog.json").then((r) => r.json()).then((d) => {
+      allWorks = d.works || [];
+      $("statWorks").textContent = allWorks.length;
+      renderWorks();
+    });
+  </script>
+</body>
+</html>
