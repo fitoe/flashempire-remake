@@ -226,8 +226,8 @@
               src.start();
             }).catch(() => {});
           }
-        } else if (k === "open_url" && typeof act.url === "string" && /^https?:\/\//i.test(act.url)) {
-          if (typeof window !== "undefined") window.open(act.url, "_blank", "noopener");
+        } else if (k === "open_url") {
+          // Blocked in archive viewer to prevent legacy SWF sponsor popups
         }
       }
     }
@@ -2564,6 +2564,27 @@
       }
       ctx.restore();
       this.onTimeUpdate(t, this.project.duration || 1, shot.id);
+    }
+
+    /** Decode a native VF01 binary `.vf` container (or fallback to UTF-8 JSON). */
+    static async decodeVf(arrayBuffer) {
+      const bytes = new Uint8Array(arrayBuffer);
+      if (bytes.length >= 20 && bytes[0] === 0x56 && bytes[1] === 0x46 && bytes[2] === 0x30 && bytes[3] === 0x31) {
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const flags = bytes[4];
+        const payloadLen = view.getUint32(16, true);
+        const payload = bytes.subarray(20, 20 + payloadLen);
+        let text;
+        if (flags & 0x01) {
+          const ds = new DecompressionStream("deflate");
+          const stream = new Blob([payload]).stream().pipeThrough(ds);
+          text = await new Response(stream).text();
+        } else {
+          text = new TextDecoder().decode(payload);
+        }
+        return JSON.parse(text);
+      }
+      return JSON.parse(new TextDecoder().decode(bytes));
     }
   }
 

@@ -351,8 +351,8 @@
       <div>
         <h1>致敬中国闪客时代：纯矢量重生的现代“闪客帝国”</h1>
         <p>
-          无需 Flash 插件、无需模拟器黑盒。本站通过自研 <code>swf-to-vf</code> 管线，将经典 <code>.swf</code> 矢量图形与时间轴直接转换为
-          <strong>VectorFilm (<code>vectorfilm.scene/v0</code>)</strong> 纯矢量工程，在现代浏览器中以 60fps 无限清晰播放，并收录闪客帝国历史名录。
+          无需 Flash 插件、无需模拟器黑盒。本站通过 VectorFilm 原生 Rust 引擎（<code>import-swf</code> + <code>export .vf</code>），将经典 <code>.swf</code> 矢量图形与时间轴无损封装为
+          <strong><code>VF01</code> 压缩二进制容器（<code>.vf</code>）</strong>，在现代浏览器中以 60fps 无限清晰播放，并收录闪客帝国历史名录。
         </p>
       </div>
       <div class="hero-stats">
@@ -411,16 +411,18 @@
     <!-- 3. Engine & Converter -->
     <section class="view" id="view-engine">
       <div class="info-card">
-        <h2>SWF → VectorFilm 纯矢量转换管线</h2>
+        <h2>SWF → VF01 二进制容器（<code>.vf</code>）转换管线</h2>
         <p>
-          不同于传统把 SWF 录成模糊 MP4 视频的做法，本项目使用 <code>tools/swf-to-vf.mjs</code> 直接解析 SWF 二进制流
-          （<code>FWS</code> / <code>CWS</code> zlib 压缩、<code>DefineShape 1-4</code> 填充/描边/二次贝塞尔曲线、<code>PlaceObject 1-3</code> 矩阵变换与时间轴帧），
-          将其无损转为 <code>vectorfilm.scene/v0</code> 纯矢量 JSON 工程，并由 <strong>VectorFilmPlayer</strong> 在 Canvas 上实时渲染。
+          不同于传统把 SWF 录成模糊 MP4 视频的做法，本项目调用 VectorFilm 原生 Rust 引擎（<code>vectorfilm-cli import-swf</code> 与 <code>export --out *.vf</code>）解析 SWF 二进制流，
+          并将其封装为 <strong><code>VF01</code> 紧凑二进制容器（20 字节魔数头 + RFC 1950 zlib 压缩矢量载荷）</strong>，前端通过浏览器原生 <code>DecompressionStream('deflate')</code> 毫秒级解包并在 <strong>VectorFilmPlayer</strong> 上 60fps 实时渲染。
         </p>
-        <pre># 将任意本地 SWF 目录批量转换为 VectorFilm 纯矢量工程
-node tools/swf-to-vf.mjs ./my-swfs ./public/works</pre>
+        <pre># 1. 使用 Rust 引擎无损导入 SWF 为矢量场景
+vectorfilm-cli import-swf input.swf --out scene.vf.json
+
+# 2. 编码为 VF01 压缩二进制容器 (.vf)
+vectorfilm-cli export scene.vf.json --out movie.vf</pre>
         <p>
-          你可以在剧场中点开任意作品，点击「下载 .vf.json」直接导入 VectorFilm 引擎或用 AI 继续二创、重绘与导出 MP4/Lottie。
+          你可以在剧场中点开任意作品，点击「下载 .vf 二进制」获取原生 <code>VF01</code> 文件。
         </p>
       </div>
     </section>
@@ -432,7 +434,7 @@ node tools/swf-to-vf.mjs ./my-swfs ./public/works</pre>
       <div class="modal-head">
         <h3 id="modalTitle">作品播放</h3>
         <div style="display:flex;gap:8px;">
-          <button class="btn" id="downloadVfBtn">下载 .vf.json</button>
+          <button class="btn" id="downloadVfBtn">下载 .vf 二进制</button>
           <button class="btn" id="closeModalBtn">关闭</button>
         </div>
       </div>
@@ -474,7 +476,8 @@ node tools/swf-to-vf.mjs ./my-swfs ./public/works</pre>
       if (sceneCache.has(work.id)) return sceneCache.get(work.id);
       const res = await fetch(`./${work.file}`);
       if (!res.ok) throw new Error("load failed");
-      const json = await res.json();
+      const buf = await res.arrayBuffer();
+      const json = await VectorFilmPlayer.decodeVf(buf);
       sceneCache.set(work.id, json);
       return json;
     }
@@ -507,7 +510,7 @@ node tools/swf-to-vf.mjs ./my-swfs ./public/works</pre>
           <div class="card-body">
             <div class="card-title" title="${escapeHtml(w.title)}">${escapeHtml(w.title)}</div>
             <div class="card-meta">
-              <span>SWF v${w.swfVersion} · ${w.symbolsCount} 元件</span>
+              <span>VF01 二进制 · ${w.symbolsCount} 元件</span>
               <span>${w.duration}s · ${w.sizeKB}KB</span>
             </div>
           </div>
@@ -560,10 +563,9 @@ node tools/swf-to-vf.mjs ./my-swfs ./public/works</pre>
       $("modalTitle").textContent = `${work.title}（VectorFilm 纯矢量重制）`;
       $("modalMeta").innerHTML = `
         <span>来源: ${escapeHtml(work.source)}</span>
-        <span>原始格式: SWF v${work.swfVersion} (${work.compression})</span>
+        <span>容器格式: VF01 二进制 (${work.sizeKB} KB${work.rawKB ? ` / 原始 ${work.rawKB} KB` : ""})</span>
         <span>分辨率: ${work.width}×${work.height} @ ${work.fps}fps</span>
         <span>矢量元件: ${work.symbolsCount} · 图层: ${work.layersCount}</span>
-        <span>工程体积: ${work.sizeKB} KB</span>
       `;
       $("theaterModal").classList.add("open");
       const scene = await fetchScene(work);
@@ -591,13 +593,11 @@ node tools/swf-to-vf.mjs ./my-swfs ./public/works</pre>
       stagePlayer.seek(Number(e.target.value));
     });
     $("downloadVfBtn").addEventListener("click", () => {
-      if (!currentScene || !currentWork) return;
-      const blob = new Blob([JSON.stringify(currentScene, null, 2)], { type: "application/json" });
+      if (!currentWork) return;
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `${currentWork.id}.vf.json`;
+      a.href = `./${currentWork.file}`;
+      a.download = `${currentWork.id}.vf`;
       a.click();
-      URL.revokeObjectURL(a.href);
     });
 
     // Tabs & Search

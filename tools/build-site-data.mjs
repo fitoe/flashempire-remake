@@ -1,13 +1,28 @@
 #!/usr/bin/env node
+/**
+ * Batch-converts local SWF archives into native VF01 binary containers (.vf)
+ * using VectorFilm's Rust CLI (`vectorfilm-cli import-swf` + `export --out *.vf`).
+ */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { convertSwfToVectorFilm } from "./swf-to-vf.mjs";
 
+const CLI = process.env.VECTORFILM_CLI || "c:/Users/imjzq/Projects/vectorfilm/target/release/vectorfilm-cli.exe";
 const ARCHIVE_ROOT = "X:/flash-archive";
 const PUBLIC_DIR = path.resolve("public");
 const WORKS_DIR = path.join(PUBLIC_DIR, "works");
+const TMP_DIR = path.join(os.tmpdir(), "vf-swf-convert");
 
 fs.mkdirSync(WORKS_DIR, { recursive: true });
+fs.mkdirSync(TMP_DIR, { recursive: true });
+
+// Remove old .vf.json / .vf files for a clean rebuild
+for (const f of fs.readdirSync(WORKS_DIR)) {
+  if (f.endsWith(".vf.json") || f.endsWith(".vf")) {
+    fs.unlinkSync(path.join(WORKS_DIR, f));
+  }
+}
 
 const sources = [
   { dir: path.join(ARCHIVE_ROOT, "milindhg-flash-animations"), category: "经典动画", label: "Flash 3-6 矢量动画集" },
@@ -39,40 +54,67 @@ for (const src of sources) {
     if (!slug) slug = `work-${catalog.length + 1}`;
     while (seenSlugs.has(slug)) slug += "-2";
 
+    const tmpJson = path.join(TMP_DIR, `${slug}.vf.json`);
+    const outVf = path.join(WORKS_DIR, `${slug}.vf`);
+
     try {
-      const buf = fs.readFileSync(file);
-      const { project, stats } = convertSwfToVectorFilm(buf, cleanTitle, { maxFrames: 240 });
-      if (stats.symbolsCount === 0 || stats.layersCount === 0) continue;
-      const jsonStr = JSON.stringify(project);
-      if (jsonStr.length > 1_800_000) {
-        console.log(`SKIP (>1.8MB: ${(jsonStr.length / 1e6).toFixed(2)}MB): ${cleanTitle}`);
+      execFileSync(CLI, ["import-swf", file, "--out", tmpJson], { stdio: "pipe", timeout: 30000 });
+      const rawBuf = fs.readFileSync(tmpJson);
+      const scene = JSON.parse(rawBuf.toString("utf8"));
+      const symbolsCount = Array.isArray(scene.symbols) ? scene.symbols.length : 0;
+      const layersCount = Array.isArray(scene.shots)
+        ? scene.shots.reduce((acc, s) => acc + (Array.isArray(s.layers) ? s.layers.length : 0), 0)
+        : 0;
+      if (symbolsCount === 0 && layersCount === 0) continue;
+
+      const fps = Number(scene.fps || 24);
+      execFileSync(CLI, ["export", tmpJson, "--out", outVf, "--fps", String(fps)], { stdio: "pipe", timeout: 30000 });
+
+      const vfStat = fs.statSync(outVf);
+      // Skip giant binaries (> 2.5 MB) to keep GitHub Pages fast
+      if (vfStat.size > 2_500_000) {
+        fs.unlinkSync(outVf);
+        console.log(`SKIP (>2.5MB): ${cleanTitle}`);
         continue;
       }
+
       seenSlugs.add(slug);
-      const outFile = `${slug}.vf.json`;
-      fs.writeFileSync(path.join(WORKS_DIR, outFile), jsonStr);
+      const rawKB = Math.round(rawBuf.length / 1024);
+      const sizeKB = Math.max(1, Math.round(vfStat.size / 1024));
       catalog.push({
         id: slug,
         title: cleanTitle,
         category: src.category,
         source: src.label,
-        file: `works/${outFile}`,
-        sizeKB: Math.round(jsonStr.length / 1024),
-        ...stats,
+        format: "VF01",
+        file: `works/${slug}.vf`,
+        sizeKB,
+        rawKB,
+        width: scene.canvas?.width || 550,
+        height: scene.canvas?.height || 400,
+        fps,
+        duration: Number((scene.duration || 4).toFixed(2)),
+        symbolsCount,
+        layersCount,
       });
-      console.log(`OK [${src.category}] ${cleanTitle} -> ${outFile} (${stats.symbolsCount} sym, ${stats.layersCount} layers, ${Math.round(jsonStr.length / 1024)}KB)`);
+      console.log(`OK [${src.category}] ${cleanTitle} -> ${slug}.vf (${rawKB}KB -> ${sizeKB}KB VF01, ${symbolsCount} sym, ${layersCount} layers)`);
     } catch (err) {
-      console.log(`ERR ${cleanTitle}: ${err.message}`);
+      const msg = (err.stderr ? err.stderr.toString("utf8") : err.message).trim().split("\n")[0];
+      console.log(`ERR ${cleanTitle}: ${msg}`);
+    } finally {
+      if (fs.existsSync(tmpJson)) fs.unlinkSync(tmpJson);
     }
   }
 }
 
-// Sort by richness (layers + symbols) so best visual pieces appear first
 catalog.sort((a, b) => (b.layersCount + b.symbolsCount) - (a.layersCount + a.symbolsCount));
-fs.writeFileSync(path.join(PUBLIC_DIR, "catalog.json"), JSON.stringify({ generatedAt: new Date().toISOString(), count: catalog.length, works: catalog }, null, 2));
-console.log(`\nWrote public/catalog.json (${catalog.length} converted works).`);
+fs.writeFileSync(
+  path.join(PUBLIC_DIR, "catalog.json"),
+  JSON.stringify({ generatedAt: new Date().toISOString(), format: "VF01", count: catalog.length, works: catalog }, null, 2)
+);
+console.log(`\nWrote public/catalog.json (${catalog.length} VF01 binary works).`);
 
-// Also build FlashEmpire historical archive top-500 index (CC BY-SA 4.0 from rwv/flash-archive-project)
+// Also keep FlashEmpire historical archive top-500 index
 const flashJsonPath = path.join(ARCHIVE_ROOT, "flash-archive-project", "flash.json");
 if (fs.existsSync(flashJsonPath)) {
   const raw = JSON.parse(fs.readFileSync(flashJsonPath, "utf8"));
@@ -91,10 +133,9 @@ if (fs.existsSync(flashJsonPath)) {
     });
   }
   feItems.sort((a, b) => b.popularity - a.popularity);
-  const top500 = feItems.slice(0, 500);
   fs.writeFileSync(
     path.join(PUBLIC_DIR, "flashempire-history.json"),
-    JSON.stringify({ totalArchived: feItems.length, license: "CC BY-SA 4.0 (rwv/flash-archive-project)", items: top500 }, null, 2)
+    JSON.stringify({ totalArchived: feItems.length, license: "CC BY-SA 4.0 (rwv/flash-archive-project)", items: feItems.slice(0, 500) }, null, 2)
   );
   console.log(`Wrote public/flashempire-history.json (top 500 of ${feItems.length} FlashEmpire records).`);
 }
