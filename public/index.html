@@ -625,7 +625,7 @@
     </div>
   </div>
 
-  <script src="./player.js"></script>
+  <script src="./player.js?v=20261219b"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const sceneCache = new Map();
@@ -913,8 +913,8 @@
     });
 
     Promise.all([
-      fetch("./catalog.json").then((r) => r.json()),
-      fetch("./flashempire-history.json").then((r) => r.json()),
+      fetch("./catalog.json?v=20261219b").then((r) => r.json()),
+      fetch("./flashempire-history.json?v=20261219b").then((r) => r.json()),
     ]).then(([catData, histData]) => {
       allWorks = catData.works || [];
       $("statWorks").textContent = allWorks.length;
