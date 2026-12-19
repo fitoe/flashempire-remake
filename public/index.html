@@ -617,6 +617,7 @@
       <div class="player-bar">
         <button class="btn-classic-orange" id="playToggleBtn">暂停</button>
         <button class="btn-classic" id="replayBtn">重播</button>
+        <button class="btn-classic" id="muteToggleBtn">静音</button>
         <input type="range" id="scrubRange" min="0" max="10" step="0.02" value="0" />
         <span id="timeLabel" style="font-family:Verdana,sans-serif;font-size:11px;">0.00 / 0.00s</span>
       </div>
@@ -661,6 +662,14 @@
       if (!res.ok) throw new Error("load failed");
       const buf = await res.arrayBuffer();
       const json = await VectorFilmPlayer.decodeVf(buf);
+      // Strip merged SWF frame-end stop/jump actions from shot.on_enter so timeline plays smoothly from 0s
+      if (Array.isArray(json.shots)) {
+        for (const s of json.shots) {
+          if (Array.isArray(s.on_enter)) {
+            s.on_enter = s.on_enter.filter((a) => !["stop", "goto_and_stop", "prev_frame", "open_url"].includes(a?.action));
+          }
+        }
+      }
       sceneCache.set(work.id, json);
       return json;
     }
@@ -686,7 +695,7 @@
       try {
         const scene = await fetchScene(w);
         featuredPlayer.setMuted(true);
-        const t = Math.min(0.6, Math.max(0, (scene.duration || 2) * 0.15));
+        const t = Math.min(2.5, Math.max(0.4, (scene.duration || 4) * 0.28));
         featuredPlayer.load(scene, t);
         featuredPlayer.pause();
       } catch {}
@@ -739,7 +748,7 @@
           if (!document.body.contains(canvas)) return;
           const p = new VectorFilmPlayer(canvas);
           p.setMuted(true);
-          const previewT = Math.min(0.6, Math.max(0, (scene.duration || 2) * 0.15));
+          const previewT = Math.min(2.5, Math.max(0.4, (scene.duration || 4) * 0.28));
           p.load(scene, previewT);
           p.pause();
           if (loader) loader.remove();
@@ -789,7 +798,8 @@
         const scene = await fetchScene(work);
         if (currentWork?.id !== work.id) return;
         currentScene = scene;
-        stagePlayer.setMuted(true);
+        stagePlayer.setMuted(false);
+        $("muteToggleBtn").textContent = "静音";
         stagePlayer.load(scene, 0);
         stagePlayer.play();
         $("playToggleBtn").textContent = "暂停";
@@ -816,6 +826,10 @@
       stagePlayer.seek(0);
       stagePlayer.play();
       $("playToggleBtn").textContent = "暂停";
+    });
+    $("muteToggleBtn").addEventListener("click", () => {
+      const m = stagePlayer.setMuted(!stagePlayer.muted);
+      $("muteToggleBtn").textContent = m ? "开声" : "静音";
     });
     $("scrubRange").addEventListener("input", (e) => {
       if (!currentScene) return;
