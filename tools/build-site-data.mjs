@@ -107,12 +107,15 @@ for (const src of sources) {
   }
 }
 
-catalog.sort((a, b) => (b.layersCount + b.symbolsCount) - (a.layersCount + a.symbolsCount));
+const excluded = new Set(["20120907175708-1226683816amateurhairdresser"]);
+const playable = catalog.filter((w) => w.duration >= 1.5 && w.layersCount >= 4 && !excluded.has(w.id));
+const catRank = { "经典动画": 0, "闪客互动": 1, "经典重制": 2 };
+playable.sort((a, b) => (catRank[a.category] ?? 9) - (catRank[b.category] ?? 9) || b.duration - a.duration);
 fs.writeFileSync(
   path.join(PUBLIC_DIR, "catalog.json"),
-  JSON.stringify({ generatedAt: new Date().toISOString(), format: "VF02", count: catalog.length, works: catalog }, null, 2)
+  JSON.stringify({ generatedAt: new Date().toISOString(), format: "VF02", count: playable.length, works: playable }, null, 2)
 );
-console.log(`\nWrote public/catalog.json (${catalog.length} VF01 binary works).`);
+console.log(`\nWrote public/catalog.json (${playable.length} playable VF02 binary works).`);
 
 // Also keep FlashEmpire historical archive top-500 index
 const flashJsonPath = path.join(ARCHIVE_ROOT, "flash-archive-project", "flash.json");

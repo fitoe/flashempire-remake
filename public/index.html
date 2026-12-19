@@ -625,7 +625,7 @@
     </div>
   </div>
 
-  <script src="./player.js?v=20261219b"></script>
+  <script src="./player.js?v=20261219c"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const sceneCache = new Map();
@@ -662,14 +662,6 @@
       if (!res.ok) throw new Error("load failed");
       const buf = await res.arrayBuffer();
       const json = await VectorFilmPlayer.decodeVf(buf);
-      // Strip merged SWF frame-end stop/jump actions from shot.on_enter so timeline plays smoothly from 0s
-      if (Array.isArray(json.shots)) {
-        for (const s of json.shots) {
-          if (Array.isArray(s.on_enter)) {
-            s.on_enter = s.on_enter.filter((a) => !["stop", "goto_and_stop", "prev_frame", "open_url"].includes(a?.action));
-          }
-        }
-      }
       sceneCache.set(work.id, json);
       return json;
     }
@@ -913,8 +905,8 @@
     });
 
     Promise.all([
-      fetch("./catalog.json?v=20261219b").then((r) => r.json()),
-      fetch("./flashempire-history.json?v=20261219b").then((r) => r.json()),
+      fetch("./catalog.json?v=20261219c").then((r) => r.json()),
+      fetch("./flashempire-history.json?v=20261219c").then((r) => r.json()),
     ]).then(([catData, histData]) => {
       allWorks = catData.works || [];
       $("statWorks").textContent = allWorks.length;
