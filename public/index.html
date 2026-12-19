@@ -3,729 +3,623 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
-  <title>闪客帝国 - 闪客的家园</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%23ff6600'/><path d='M18 4L8 18h7l-1 10 10-14h-7l1-10z' fill='%23fff'/></svg>" />
+  <title>闪客帝国 FlashEmpire</title>
   <style>
-    :root {
-      --page-bg: #e9ecf0;
-      --panel-bg: #ffffff;
-      --sub-bg: #f6f8fa;
-      --border: #cdd4de;
-      --border-strong: #9fb0c7;
-      --ink: #222222;
-      --muted: #5c6670;
-      --faint: #8a94a0;
-      --orange: #ff6600;
-      --orange-dark: #d94f00;
-      --blue: #225599;
-      --blue-dark: #163b6d;
-      --blue-light: #e7eff8;
-      --stage: #111318;
-      --font-sans: "SimSun", "Microsoft YaHei", "PingFang SC", Arial, sans-serif;
-      --font-ui: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
-      --font-mono: Tahoma, Verdana, ui-monospace, monospace;
-    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      background: var(--page-bg);
-      color: var(--ink);
-      font-family: var(--font-ui);
-      font-size: 13px;
-      line-height: 1.5;
+      background: #e5e5e5;
+      color: #333333;
+      font-family: "SimSun", "宋体", Arial, sans-serif;
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    a { color: #003366; text-decoration: none; }
+    a:hover { color: #ff6600; text-decoration: underline; }
+    button, input { font-family: "SimSun", "宋体", Arial, sans-serif; font-size: 12px; }
+
+    /* Classic centered 960px fixed-feel container */
+    .page-shell {
+      width: 960px;
+      max-width: 100%;
+      margin: 0 auto;
+      background: #ffffff;
+      border-left: 1px solid #bdbdbd;
+      border-right: 1px solid #bdbdbd;
       min-height: 100vh;
     }
-    a { color: var(--blue); text-decoration: none; }
-    a:hover { color: var(--orange); text-decoration: underline; }
 
-    /* Top Utility Bar */
-    .top-strip {
-      background: #f5f7fa;
-      border-bottom: 1px solid #d5dce6;
-      font-size: 12px;
-      color: var(--muted);
-    }
-    .wrap {
-      max-width: 1040px;
-      margin: 0 auto;
-      padding: 0 12px;
-    }
-    .top-strip-inner {
-      height: 28px;
+    /* Topmost thin bar */
+    .top-bar {
+      background: #f2f2f2;
+      border-bottom: 1px solid #d4d4d4;
+      padding: 4px 10px;
       display: flex;
-      align-items: center;
       justify-content: space-between;
+      align-items: center;
+      color: #666666;
     }
-    .top-links { display: flex; gap: 12px; }
-    .top-links a { color: var(--muted); }
-    .top-links a:hover { color: var(--orange); }
+    .top-bar a { color: #555555; margin: 0 4px; }
+    .top-bar a:hover { color: #ff6600; }
 
-    /* Classic Portal Header Banner */
-    .site-header {
-      background: linear-gradient(180deg, #ffffff 0%, #f1f5fa 100%);
-      border-bottom: 1px solid var(--border);
-    }
-    .banner-inner {
-      padding: 14px 0 12px;
+    /* Classic Logo + Banner Row */
+    .header-row {
+      padding: 10px 12px;
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
       justify-content: space-between;
-      gap: 14px;
-    }
-    .logo-box {
-      display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
+      background: #ffffff;
+    }
+    .brand-link {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
       text-decoration: none;
     }
-    .logo-emblem {
-      width: 42px;
-      height: 42px;
-      border-radius: 5px;
-      background: linear-gradient(135deg, #ff8800 0%, #ff5500 60%, #d43800 100%);
-      border: 1px solid #c94400;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.45), 0 2px 4px rgba(0,0,0,0.16);
-      display: grid;
-      place-items: center;
-      color: #fff;
-      font-size: 24px;
-      font-weight: 900;
-    }
-    .logo-text-cn {
-      font-size: 26px;
-      font-weight: 900;
+    .brand-cn {
+      font-family: "Microsoft YaHei", "SimHei", "黑体", sans-serif;
+      font-size: 28px;
+      font-weight: bold;
       letter-spacing: 2px;
-      color: var(--blue-dark);
-      line-height: 1.1;
+      color: #333333;
+      line-height: 1;
     }
-    .logo-text-cn span { color: var(--orange); }
-    .logo-text-en {
+    .brand-cn em {
+      font-style: normal;
+      color: #ff6600;
+    }
+    .brand-domain {
+      font-family: Verdana, Arial, sans-serif;
       font-size: 11px;
-      font-family: var(--font-mono);
-      letter-spacing: 1.5px;
-      color: var(--muted);
-      margin-top: 2px;
+      font-weight: bold;
+      color: #777777;
+      letter-spacing: 0.5px;
     }
-
-    /* Classic Search Bar */
-    .header-search {
+    .search-box {
       display: flex;
       align-items: center;
-      gap: 6px;
-      background: #fff;
-      border: 1px solid var(--border-strong);
-      border-radius: 3px;
-      padding: 3px 4px 3px 8px;
+      gap: 4px;
     }
-    .header-search input {
-      border: none;
-      outline: none;
-      font-size: 13px;
-      width: 220px;
-      color: var(--ink);
-      background: transparent;
+    .search-box input {
+      width: 190px;
+      height: 22px;
+      padding: 0 5px;
+      border: 1px solid #999999;
+      background: #ffffff;
+      color: #333333;
     }
-    .header-search button {
-      background: linear-gradient(180deg, #ff7b1a 0%, #e85500 100%);
-      border: 1px solid #c74700;
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 5px 14px;
-      border-radius: 2px;
+    .search-box button {
+      height: 22px;
+      padding: 0 10px;
+      border: 1px solid #cc5200;
+      background: #ff6600;
+      color: #ffffff;
       cursor: pointer;
     }
-    .header-search button:hover { filter: brightness(1.06); }
+    .search-box button:hover { background: #e65c00; }
 
-    /* Classic Blue-Orange Main Nav Bar */
-    .main-nav {
-      background: linear-gradient(180deg, #2d66ad 0%, #1d4a85 100%);
-      border-top: 1px solid #447dc4;
-      border-bottom: 3px solid var(--orange);
-    }
-    .nav-list {
+    /* Classic Flat Orange/Dark-Gray Channel Navigation */
+    .nav-bar {
+      background: #3a4a5a;
+      border-top: 2px solid #ff6600;
+      border-bottom: 1px solid #26313c;
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      list-style: none;
+      padding: 0 8px;
     }
-    .nav-item {
-      border-right: 1px solid rgba(255, 255, 255, 0.16);
-    }
-    .nav-item button {
+    .nav-btn {
       background: transparent;
       border: none;
-      color: #edf4fc;
-      font-size: 13px;
-      font-weight: 700;
-      padding: 9px 18px;
+      border-right: 1px solid #4e6174;
+      color: #ffffff;
+      padding: 6px 16px;
       cursor: pointer;
-      display: block;
+      font-weight: bold;
     }
-    .nav-item button:hover {
-      background: rgba(255, 255, 255, 0.12);
-      color: #fff;
-    }
-    .nav-item button.active {
-      background: var(--orange);
-      color: #fff;
-    }
+    .nav-btn:hover { background: #4c5f73; }
+    .nav-btn.active { background: #ff6600; color: #ffffff; }
 
-    /* Main Portal Layout */
-    .portal-body {
-      padding: 12px 0 36px;
+    /* Sub-notice strip */
+    .sub-strip {
+      background: #fafafa;
+      border-bottom: 1px solid #dddddd;
+      padding: 5px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #666666;
     }
+    .sub-strip strong { color: #ff6600; }
+
+    /* Main Content Area */
+    .content { padding: 10px 12px 24px; }
     .view { display: none; }
     .view.active { display: block; }
 
-    .portal-grid {
+    .layout-2col {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 280px;
-      gap: 12px;
+      grid-template-columns: 1fr 236px;
+      gap: 10px;
       align-items: start;
     }
-    @media (max-width: 820px) {
-      .portal-grid { grid-template-columns: 1fr; }
+    @media (max-width: 780px) {
+      .layout-2col { grid-template-columns: 1fr; }
     }
 
-    /* Classic Portal Box */
-    .box {
-      background: var(--panel-bg);
-      border: 1px solid var(--border);
-      margin-bottom: 12px;
+    /* Classic Sharp Box */
+    .panel {
+      border: 1px solid #cccccc;
+      background: #ffffff;
+      margin-bottom: 10px;
     }
-    .box-head {
-      background: linear-gradient(180deg, #f7f9fc 0%, #e5ecf4 100%);
-      border-bottom: 1px solid var(--border);
-      padding: 7px 12px;
+    .panel-bar {
+      background: #efefef;
+      border-bottom: 1px solid #cccccc;
+      padding: 4px 8px;
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 8px;
-    }
-    .box-title {
-      font-size: 13px;
-      font-weight: 800;
-      color: var(--blue-dark);
-      display: flex;
       align-items: center;
-      gap: 6px;
+      font-weight: bold;
+      color: #333333;
     }
-    .box-title::before {
-      content: "";
-      display: inline-block;
-      width: 4px;
-      height: 13px;
-      background: var(--orange);
-      border-radius: 1px;
+    .panel-bar .bar-title::before {
+      content: "■ ";
+      color: #ff6600;
+      font-size: 10px;
     }
-    .box-extra {
+    .panel-bar .bar-more {
+      font-weight: normal;
+      color: #666666;
       font-size: 12px;
-      color: var(--muted);
     }
-    .box-body { padding: 12px; }
+    .panel-body { padding: 8px; }
 
-    /* Featured Spotlight */
-    .spotlight {
+    /* Featured Work (Top Left) */
+    .featured-row {
       display: grid;
-      grid-template-columns: 320px 1fr;
-      gap: 14px;
-      align-items: center;
+      grid-template-columns: 260px 1fr;
+      gap: 10px;
+      align-items: start;
     }
-    @media (max-width: 680px) {
-      .spotlight { grid-template-columns: 1fr; }
+    @media (max-width: 600px) {
+      .featured-row { grid-template-columns: 1fr; }
     }
-    .spotlight-stage {
-      position: relative;
+    .featured-thumb {
+      border: 1px solid #999999;
+      background: #000000;
       aspect-ratio: 4 / 3;
-      background: var(--stage);
-      border: 1px solid #2b303a;
       cursor: pointer;
       overflow: hidden;
     }
-    .spotlight-stage canvas {
+    .featured-thumb canvas {
       width: 100%;
       height: 100%;
       object-fit: contain;
       display: block;
     }
-    .spotlight-info h2 {
-      font-size: 18px;
-      color: var(--blue-dark);
+    .featured-meta h2 {
+      font-size: 14px;
+      color: #003366;
       margin-bottom: 6px;
     }
-    .spotlight-info p {
-      color: var(--muted);
-      font-size: 12px;
-      margin-bottom: 10px;
-      line-height: 1.65;
+    .featured-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 8px;
     }
-    .spotlight-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 12px;
-      font-family: var(--font-mono);
+    .featured-table td {
+      padding: 2px 4px;
+      color: #555555;
+      border-bottom: 1px dotted #e0e0e0;
     }
-    .btn-orange {
-      background: linear-gradient(180deg, #ff7c1f 0%, #e55300 100%);
-      border: 1px solid #c44400;
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-      padding: 6px 16px;
-      border-radius: 2px;
-      cursor: pointer;
-    }
-    .btn-orange:hover { filter: brightness(1.06); }
-    .btn-gray {
-      background: linear-gradient(180deg, #ffffff 0%, #eaedf2 100%);
-      border: 1px solid var(--border-strong);
-      color: var(--ink);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 5px 12px;
-      border-radius: 2px;
-      cursor: pointer;
-    }
-    .btn-gray:hover { border-color: var(--orange); color: var(--orange-dark); }
-
-    /* Filter Strip */
-    .filter-strip {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px dashed var(--border);
-    }
-    .cat-pills { display: flex; flex-wrap: wrap; gap: 6px; }
-    .cat-pill {
-      background: var(--sub-bg);
-      border: 1px solid var(--border);
-      color: var(--ink);
-      font-size: 12px;
+    .featured-table td:first-child { width: 56px; color: #888888; }
+    .btn-classic {
+      border: 1px solid #999999;
+      background: #f2f2f2;
+      color: #333333;
       padding: 3px 10px;
-      border-radius: 2px;
       cursor: pointer;
     }
-    .cat-pill:hover { border-color: var(--orange); color: var(--orange-dark); }
-    .cat-pill.active {
-      background: var(--orange);
-      border-color: var(--orange-dark);
-      color: #fff;
-      font-weight: 700;
+    .btn-classic:hover { border-color: #ff6600; color: #ff6600; }
+    .btn-classic-orange {
+      border: 1px solid #cc5200;
+      background: #ff6600;
+      color: #ffffff;
+      padding: 3px 12px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    .btn-classic-orange:hover { background: #e65c00; }
+
+    /* Classic Category Filter Row */
+    .cat-row {
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+      border-bottom: 1px dotted #cccccc;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .cat-links a {
+      display: inline-block;
+      padding: 1px 7px;
+      margin-right: 4px;
+      border: 1px solid transparent;
+      color: #333333;
+    }
+    .cat-links a:hover { color: #ff6600; text-decoration: none; }
+    .cat-links a.active {
+      background: #ff6600;
+      color: #ffffff;
+      border-color: #cc5200;
+      font-weight: bold;
     }
 
-    /* Classic 3-Column Works Grid */
+    /* Classic 4-Column Dense Thumbnail Grid */
     .works-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px 8px;
     }
-    @media (max-width: 680px) {
+    @media (max-width: 640px) {
       .works-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    .work-card {
-      border: 1px solid var(--border);
-      background: #fff;
+    .work-item {
       cursor: pointer;
-      transition: border-color 0.12s, box-shadow 0.12s;
     }
-    .work-card:hover {
-      border-color: var(--orange);
-      box-shadow: 0 2px 8px rgba(255, 102, 0, 0.14);
-    }
-    .thumb {
+    .work-thumb {
       position: relative;
       aspect-ratio: 4 / 3;
-      background: var(--stage);
-      border-bottom: 1px solid var(--border);
+      background: #111111;
+      border: 1px solid #999999;
+      padding: 2px;
+      margin-bottom: 4px;
       overflow: hidden;
     }
-    .thumb canvas {
+    .work-item:hover .work-thumb { border-color: #ff6600; }
+    .work-thumb canvas {
       width: 100%;
       height: 100%;
       object-fit: contain;
       display: block;
+      background: #000000;
     }
     .thumb-loading {
       position: absolute;
-      inset: 0;
+      inset: 2px;
       display: grid;
       place-items: center;
-      color: #a9b2bd;
-      font-size: 12px;
-      background: rgba(17, 19, 24, 0.85);
-    }
-    .cat-tag {
-      position: absolute;
-      top: 5px;
-      left: 5px;
-      background: rgba(18, 22, 30, 0.88);
-      color: #ffd166;
-      border: 1px solid rgba(255, 209, 102, 0.5);
+      background: #181818;
+      color: #999999;
       font-size: 11px;
-      padding: 1px 6px;
-      border-radius: 2px;
-      font-weight: 700;
     }
-    .card-info { padding: 7px 9px; }
-    .card-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--blue-dark);
+    .work-title {
+      color: #003366;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      margin-bottom: 3px;
+      font-weight: normal;
     }
-    .work-card:hover .card-title { color: var(--orange-dark); }
-    .card-sub {
+    .work-item:hover .work-title {
+      color: #ff6600;
+      text-decoration: underline;
+    }
+    .work-meta {
+      font-family: Verdana, Arial, sans-serif;
+      font-size: 10px;
+      color: #888888;
       display: flex;
       justify-content: space-between;
-      font-size: 11px;
-      color: var(--faint);
-      font-family: var(--font-mono);
     }
 
-    /* Sidebar Ranking List */
+    /* Right Sidebar Lists */
     .rank-list { list-style: none; }
     .rank-list li {
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 6px 0;
-      border-bottom: 1px dotted #d8dee6;
-      font-size: 12px;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 0;
+      border-bottom: 1px dotted #e2e2e2;
     }
     .rank-list li:last-child { border-bottom: none; }
-    .rank-left {
+    .rank-l {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 5px;
       min-width: 0;
     }
-    .rank-num {
-      display: inline-grid;
-      place-items: center;
-      width: 18px;
-      height: 18px;
-      font-size: 11px;
-      font-family: var(--font-mono);
-      font-weight: 700;
-      border-radius: 2px;
-      background: #e4e9f0;
-      color: #4f5b69;
+    .rk {
+      display: inline-block;
+      width: 16px;
+      text-align: center;
+      font-family: Verdana, Arial, sans-serif;
+      font-size: 10px;
+      background: #e6e6e6;
+      color: #555555;
       flex-shrink: 0;
     }
-    .rank-num.top3 {
-      background: var(--orange);
-      color: #fff;
-    }
-    .rank-name {
+    .rk.top { background: #ff6600; color: #ffffff; font-weight: bold; }
+    .rk-name {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      color: var(--ink);
+      color: #333333;
     }
-    .rank-pop {
-      font-family: var(--font-mono);
-      font-size: 11px;
-      color: var(--faint);
+    .rk-num {
+      font-family: Verdana, Arial, sans-serif;
+      font-size: 10px;
+      color: #888888;
       flex-shrink: 0;
     }
 
-    .quick-list { list-style: none; }
-    .quick-list li {
-      padding: 5px 0;
-      border-bottom: 1px dotted #dce1e8;
+    .text-list { list-style: none; }
+    .text-list li {
+      padding: 3px 0;
+      border-bottom: 1px dotted #e2e2e2;
       display: flex;
       justify-content: space-between;
-      gap: 8px;
-      font-size: 12px;
+      gap: 6px;
     }
-    .quick-list li:last-child { border-bottom: none; }
-    .quick-link {
-      color: var(--blue);
-      cursor: pointer;
+    .text-list li:last-child { border-bottom: none; }
+    .text-list a {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .quick-link:hover { color: var(--orange); text-decoration: underline; }
 
-    /* History Table View */
-    .history-toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
+    /* Full Archive Table */
+    .dir-table {
+      width: 100%;
+      border-collapse: collapse;
     }
-    .history-toolbar input {
-      border: 1px solid var(--border-strong);
-      border-radius: 2px;
-      padding: 5px 10px;
-      font-size: 12px;
-      width: 260px;
+    .dir-table th, .dir-table td {
+      border: 1px solid #dcdcdc;
+      padding: 5px 8px;
+      text-align: left;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    th, td { padding: 8px 10px; border-bottom: 1px solid #e1e6ee; text-align: left; }
-    th { background: #f0f4f9; color: var(--blue-dark); font-weight: 700; }
-    tr:hover td { background: #fff7f0; }
+    .dir-table th {
+      background: #efefef;
+      color: #333333;
+    }
+    .dir-table tr:nth-child(even) td { background: #fafafa; }
+    .dir-table tr:hover td { background: #fff5eb; }
 
     /* Footer */
-    footer {
-      border-top: 2px solid var(--blue);
-      background: #f5f7fa;
-      color: var(--muted);
-      font-size: 12px;
+    .footer {
+      border-top: 2px solid #3a4a5a;
+      background: #f2f2f2;
+      padding: 12px;
       text-align: center;
-      padding: 16px 12px;
+      color: #666666;
     }
 
-    /* Classic Theater Modal */
+    /* Theater Window Modal */
     .modal {
       position: fixed;
       inset: 0;
-      background: rgba(12, 16, 24, 0.78);
+      background: rgba(0, 0, 0, 0.72);
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 12px;
       z-index: 100;
     }
     .modal.open { display: flex; }
-    .modal-box {
-      background: #fff;
-      border: 2px solid var(--blue-dark);
-      width: min(920px, 100%);
-      max-height: 92vh;
+    .modal-win {
+      width: min(820px, 100%);
+      max-height: 94vh;
       overflow-y: auto;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+      background: #ffffff;
+      border: 2px solid #3a4a5a;
     }
-    .modal-head {
-      background: linear-gradient(180deg, #2d66ad 0%, #1d4a85 100%);
-      color: #fff;
-      padding: 9px 14px;
+    .modal-titlebar {
+      background: #3a4a5a;
+      color: #ffffff;
+      padding: 6px 10px;
       display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      align-items: center;
+      font-weight: bold;
     }
-    .modal-head h3 { font-size: 15px; font-weight: 700; }
-    .stage-wrap {
-      background: var(--stage);
+    .stage-box {
+      background: #000000;
+      padding: 10px;
       display: grid;
       place-items: center;
-      padding: 12px;
-      min-height: 360px;
+      min-height: 340px;
     }
-    .stage-wrap canvas {
+    .stage-box canvas {
       max-width: 100%;
       max-height: 60vh;
-      background: #fff;
-      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+      background: #ffffff;
     }
-    .controls {
-      padding: 10px 14px;
-      background: #eef2f7;
-      border-top: 1px solid var(--border);
+    .player-bar {
+      background: #efefef;
+      border-top: 1px solid #cccccc;
+      padding: 7px 10px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
+      flex-wrap: wrap;
     }
-    .controls input[type="range"] { flex: 1; min-width: 160px; accent-color: var(--orange); }
-    .modal-meta {
-      padding: 10px 14px;
-      font-size: 12px;
-      color: var(--muted);
+    .player-bar input[type="range"] { flex: 1; min-width: 140px; accent-color: #ff6600; }
+    .player-info {
+      padding: 6px 10px;
+      border-top: 1px solid #e0e0e0;
+      color: #666666;
       display: flex;
       flex-wrap: wrap;
-      gap: 16px;
-      border-top: 1px solid #e4e9f0;
-      font-family: var(--font-mono);
+      gap: 14px;
+      font-family: Verdana, "SimSun", sans-serif;
     }
   </style>
 </head>
 <body>
-  <div class="top-strip">
-    <div class="wrap top-strip-inner">
-      <div>欢迎来到 <strong>闪客帝国</strong> · 原创动画与互动剧场</div>
-      <div class="top-links">
-        <a href="#" data-nav="theater">闪客剧场</a>
-        <span>|</span>
-        <a href="#" data-nav="history">帝国名录</a>
-        <span>|</span>
-        <a href="#" id="topRandomBtn">随机看片</a>
+  <div class="page-shell">
+    <div class="top-bar">
+      <div>闪客帝国 - 中国闪客影院</div>
+      <div>
+        <a href="#" data-nav="theater">首页</a>|
+        <a href="#" data-nav="history">作品名录</a>|
+        <a href="#" id="randomPlayLink">随便看看</a>
       </div>
     </div>
-  </div>
 
-  <header class="site-header">
-    <div class="wrap banner-inner">
-      <a class="logo-box" href="#" data-nav="theater">
-        <div class="logo-emblem">⚡</div>
-        <div>
-          <div class="logo-text-cn">闪客<span>帝国</span></div>
-          <div class="logo-text-en">FLASHEMPIRE · 原创闪客剧场</div>
-        </div>
+    <div class="header-row">
+      <a class="brand-link" href="#" data-nav="theater">
+        <span class="brand-cn">闪客<em>帝国</em></span>
+        <span class="brand-domain">FLASHEMPIRE.COM</span>
       </a>
-      <form class="header-search" id="headerSearchForm">
-        <input id="searchInput" type="search" placeholder="搜索作品名称、分类…" />
-        <button type="submit">搜 索</button>
+      <form class="search-box" id="searchForm">
+        <input id="searchInput" type="search" placeholder="输入作品名搜索..." />
+        <button type="submit">搜索</button>
       </form>
     </div>
 
-    <nav class="main-nav">
-      <div class="wrap">
-        <ul class="nav-list">
-          <li class="nav-item"><button class="active" data-view="theater" data-cat="all">首页剧场</button></li>
-          <li class="nav-item"><button data-view="theater" data-cat="经典动画">经典动画</button></li>
-          <li class="nav-item"><button data-view="theater" data-cat="闪客互动">闪客互动</button></li>
-          <li class="nav-item"><button data-view="theater" data-cat="经典重制">精品典藏</button></li>
-          <li class="nav-item"><button data-view="history">帝国名录 (4906)</button></li>
-        </ul>
-      </div>
-    </nav>
-  </header>
-
-  <main class="wrap portal-body">
-    <!-- 1. Theater Portal View -->
-    <section class="view active" id="view-theater">
-      <div class="portal-grid">
-        <div>
-          <!-- Spotlight Box -->
-          <div class="box" id="spotlightBox">
-            <div class="box-head">
-              <div class="box-title">今日推荐剧场</div>
-              <div class="box-extra">点击画面立即全屏放映</div>
-            </div>
-            <div class="box-body spotlight">
-              <div class="spotlight-stage" id="spotlightStage">
-                <canvas id="spotlightCanvas" width="480" height="360"></canvas>
-              </div>
-              <div class="spotlight-info">
-                <h2 id="spotlightTitle">载入中…</h2>
-                <p id="spotlightDesc">纯矢量无损清晰放映，支持进度条拖拽与随时暂停。</p>
-                <div class="spotlight-meta" id="spotlightMeta"></div>
-                <div style="display:flex;gap:8px;">
-                  <button class="btn-orange" id="spotlightPlayBtn">立即观看</button>
-                  <button class="btn-gray" id="spotlightNextBtn">换一部推荐</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Main Works Grid Box -->
-          <div class="box">
-            <div class="box-head">
-              <div class="box-title">闪客剧场 · 全部作品</div>
-              <div class="box-extra">共收录 <strong id="statWorks">--</strong> 部可播放作品</div>
-            </div>
-            <div class="box-body">
-              <div class="filter-strip">
-                <div class="cat-pills" id="catPills">
-                  <button class="cat-pill active" data-cat="all">全部</button>
-                  <button class="cat-pill" data-cat="经典动画">经典动画</button>
-                  <button class="cat-pill" data-cat="闪客互动">闪客互动</button>
-                  <button class="cat-pill" data-cat="经典重制">精品典藏</button>
-                </div>
-                <div style="font-size:12px;color:var(--faint);" id="filterCount"></div>
-              </div>
-              <div class="works-grid" id="worksGrid"></div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Right Sidebar -->
-        <aside>
-          <div class="box">
-            <div class="box-head">
-              <div class="box-title">人气排行榜 Top 15</div>
-              <a class="box-extra" href="#" data-nav="history">更多 »</a>
-            </div>
-            <div class="box-body" style="padding:6px 12px;">
-              <ul class="rank-list" id="sideRankList">
-                <li style="color:var(--faint);">载入排行中…</li>
-              </ul>
-            </div>
-          </div>
-
-          <div class="box">
-            <div class="box-head">
-              <div class="box-title">最新入库作品</div>
-            </div>
-            <div class="box-body" style="padding:6px 12px;">
-              <ul class="quick-list" id="sideQuickList"></ul>
-            </div>
-          </div>
-        </aside>
-      </div>
-    </section>
-
-    <!-- 2. Full Historical Archive View -->
-    <section class="view" id="view-history">
-      <div class="box">
-        <div class="box-head">
-          <div class="box-title">闪客帝国经典名录</div>
-          <div class="box-extra">总计归档 <strong id="statHistory">4906</strong> 部历史作品（人气前 500 榜）</div>
-        </div>
-        <div class="box-body">
-          <div class="history-toolbar">
-            <div style="color:var(--muted);">按历史人气排序，输入作品名或闪客作者即可快速检索</div>
-            <input id="historySearch" type="search" placeholder="搜索作品名或闪客作者…" />
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th style="width:64px;">排名</th>
-                <th>作品名称</th>
-                <th style="width:160px;">闪客作者</th>
-                <th style="width:110px;">人气值</th>
-                <th style="width:90px;">文件大小</th>
-              </tr>
-            </thead>
-            <tbody id="historyBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <div class="wrap">
-      闪客帝国 · 闪客的家园 &nbsp;|&nbsp; 原创矢量动画与互动剧场
+    <div class="nav-bar">
+      <button class="nav-btn active" data-view="theater" data-cat="all">首 页</button>
+      <button class="nav-btn" data-view="theater" data-cat="经典动画">动 画</button>
+      <button class="nav-btn" data-view="theater" data-cat="闪客互动">互 动</button>
+      <button class="nav-btn" data-view="theater" data-cat="经典重制">游 戏</button>
+      <button class="nav-btn" data-view="history">排 行 名 录</button>
     </div>
-  </footer>
 
-  <!-- Theater Modal -->
-  <div class="modal" id="theaterModal">
-    <div class="modal-box">
-      <div class="modal-head">
-        <h3 id="modalTitle">剧场放映</h3>
-        <div style="display:flex;gap:8px;">
-          <button class="btn-gray" id="downloadVfBtn">下载作品 (.vf)</button>
-          <button class="btn-gray" id="closeModalBtn">关闭窗口</button>
+    <div class="sub-strip">
+      <div>当前频道：<strong id="channelLabel">全部作品</strong> &nbsp;|&nbsp; 收录可播作品：<strong id="statWorks">--</strong> 部</div>
+      <div>历史名录：<strong id="statHistory">4906</strong> 部</div>
+    </div>
+
+    <div class="content">
+      <!-- Main Theater View -->
+      <div class="view active" id="view-theater">
+        <div class="layout-2col">
+          <div>
+            <!-- Featured -->
+            <div class="panel">
+              <div class="panel-bar">
+                <span class="bar-title">影院推荐</span>
+                <a class="bar-more" href="#" id="nextFeaturedBtn">换一部 &gt;&gt;</a>
+              </div>
+              <div class="panel-body featured-row">
+                <div class="featured-thumb" id="featuredThumb">
+                  <canvas id="featuredCanvas" width="320" height="240"></canvas>
+                </div>
+                <div class="featured-meta">
+                  <h2 id="featuredTitle">载入中...</h2>
+                  <table class="featured-table">
+                    <tr><td>分类：</td><td id="featuredCat">--</td></tr>
+                    <tr><td>尺寸：</td><td id="featuredSize">--</td></tr>
+                    <tr><td>时长：</td><td id="featuredDur">--</td></tr>
+                    <tr><td>大小：</td><td id="featuredKB">--</td></tr>
+                  </table>
+                  <div style="display:flex;gap:6px;">
+                    <button class="btn-classic-orange" id="featuredPlayBtn">点击播放</button>
+                    <button class="btn-classic" id="featuredDownBtn">下载文件</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Works Grid -->
+            <div class="panel">
+              <div class="panel-bar">
+                <span class="bar-title">闪客影院</span>
+                <span class="bar-more" id="filterCount"></span>
+              </div>
+              <div class="panel-body">
+                <div class="cat-row">
+                  <div class="cat-links" id="catLinks">
+                    <a href="#" class="active" data-cat="all">全部</a>
+                    <a href="#" data-cat="经典动画">动画</a>
+                    <a href="#" data-cat="闪客互动">互动</a>
+                    <a href="#" data-cat="经典重制">游戏</a>
+                  </div>
+                  <span style="color:#888888;">点击缩略图直接播放</span>
+                </div>
+                <div class="works-grid" id="worksGrid"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Sidebar -->
+          <div>
+            <div class="panel">
+              <div class="panel-bar">
+                <span class="bar-title">人气总榜 Top 15</span>
+                <a class="bar-more" href="#" data-nav="history">更多&gt;&gt;</a>
+              </div>
+              <div class="panel-body" style="padding:4px 8px;">
+                <ul class="rank-list" id="sideRankList">
+                  <li style="color:#888888;">载入中...</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-bar">
+                <span class="bar-title">最新更新</span>
+              </div>
+              <div class="panel-body" style="padding:4px 8px;">
+                <ul class="text-list" id="sideRecentList"></ul>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-      <div class="stage-wrap">
-        <canvas id="stageCanvas" width="800" height="500"></canvas>
+
+      <!-- History Directory View -->
+      <div class="view" id="view-history">
+        <div class="panel">
+          <div class="panel-bar">
+            <span class="bar-title">闪客帝国作品名录（人气前 500）</span>
+            <input id="historySearch" type="search" placeholder="搜索作品名或作者..." style="height:20px;padding:0 5px;border:1px solid #999;width:200px;" />
+          </div>
+          <div class="panel-body">
+            <table class="dir-table">
+              <thead>
+                <tr>
+                  <th style="width:52px;">排名</th>
+                  <th>作品名称</th>
+                  <th style="width:150px;">作者</th>
+                  <th style="width:95px;">人气</th>
+                  <th style="width:80px;">大小</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+        </div>
       </div>
-      <div class="controls">
-        <button class="btn-orange" id="playToggleBtn">暂停</button>
+    </div>
+
+    <div class="footer">
+      闪客帝国 FlashEmpire &nbsp;|&nbsp; 闪客影院 · 动画 · 互动 · 游戏
+    </div>
+  </div>
+
+  <!-- Player Modal -->
+  <div class="modal" id="theaterModal">
+    <div class="modal-win">
+      <div class="modal-titlebar">
+        <span id="modalTitle">作品播放</span>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-classic" id="downloadBtn">下载</button>
+          <button class="btn-classic" id="closeModalBtn">关闭</button>
+        </div>
+      </div>
+      <div class="stage-box">
+        <canvas id="stageCanvas" width="640" height="480"></canvas>
+      </div>
+      <div class="player-bar">
+        <button class="btn-classic-orange" id="playToggleBtn">暂停</button>
+        <button class="btn-classic" id="replayBtn">重播</button>
         <input type="range" id="scrubRange" min="0" max="10" step="0.02" value="0" />
-        <span id="timeLabel" style="font-family:var(--font-mono);font-size:12px;">0.00s / 0.00s</span>
+        <span id="timeLabel" style="font-family:Verdana,sans-serif;font-size:11px;">0.00 / 0.00s</span>
       </div>
-      <div class="modal-meta" id="modalMeta"></div>
+      <div class="player-info" id="modalMeta"></div>
     </div>
   </div>
 
@@ -740,19 +634,20 @@
     let activeCategory = "all";
     let currentScene = null;
     let currentWork = null;
-    let spotlightIdx = 0;
+    let featuredIdx = 0;
 
-    const CAT_DISPLAY = {
-      "经典动画": "经典动画",
-      "闪客互动": "闪客互动",
-      "经典重制": "精品典藏",
+    const CAT_NAME = {
+      all: "全部作品",
+      "经典动画": "动画",
+      "闪客互动": "互动",
+      "经典重制": "游戏",
     };
 
-    const spotlightPlayer = new VectorFilmPlayer($("spotlightCanvas"));
+    const featuredPlayer = new VectorFilmPlayer($("featuredCanvas"));
     const stagePlayer = new VectorFilmPlayer($("stageCanvas"), (t, dur) => {
       $("scrubRange").max = dur || 1;
       $("scrubRange").value = t;
-      $("timeLabel").textContent = `${t.toFixed(2)}s / ${(dur || 0).toFixed(2)}s`;
+      $("timeLabel").textContent = `${t.toFixed(2)} / ${(dur || 0).toFixed(2)}s`;
     });
 
     function escapeHtml(s) {
@@ -775,27 +670,33 @@
       cardPlayers.clear();
     }
 
-    async function showSpotlight(idx) {
+    async function showFeatured(idx) {
       if (!allWorks.length) return;
-      spotlightIdx = ((idx % allWorks.length) + allWorks.length) % allWorks.length;
-      const w = allWorks[spotlightIdx];
-      $("spotlightTitle").textContent = w.title;
-      $("spotlightDesc").textContent = `分类：${CAT_DISPLAY[w.category] || w.category} · 画面分辨率 ${w.width}×${w.height}，支持无损矢量缩放与全屏剧场播放。`;
-      $("spotlightMeta").innerHTML = `
-        <span>时长: ${w.duration}s</span>
-        <span>帧率: ${w.fps}fps</span>
-        <span>元件: ${w.symbolsCount}</span>
-        <span>体积: ${w.sizeKB} KB</span>
-      `;
-      $("spotlightStage").onclick = () => openTheater(w);
-      $("spotlightPlayBtn").onclick = () => openTheater(w);
+      featuredIdx = ((idx % allWorks.length) + allWorks.length) % allWorks.length;
+      const w = allWorks[featuredIdx];
+      $("featuredTitle").textContent = w.title;
+      $("featuredCat").textContent = CAT_NAME[w.category] || w.category;
+      $("featuredSize").textContent = `${w.width} × ${w.height}`;
+      $("featuredDur").textContent = `${w.duration} 秒`;
+      $("featuredKB").textContent = `${w.sizeKB} KB`;
+      $("featuredThumb").onclick = () => openTheater(w);
+      $("featuredPlayBtn").onclick = () => openTheater(w);
+      $("featuredDownBtn").onclick = () => downloadWork(w);
       try {
         const scene = await fetchScene(w);
-        spotlightPlayer.setMuted(true);
+        featuredPlayer.setMuted(true);
         const t = Math.min(0.6, Math.max(0, (scene.duration || 2) * 0.15));
-        spotlightPlayer.load(scene, t);
-        spotlightPlayer.pause();
+        featuredPlayer.load(scene, t);
+        featuredPlayer.pause();
       } catch {}
+    }
+
+    function downloadWork(w) {
+      if (!w) return;
+      const a = document.createElement("a");
+      a.href = `./${w.file}`;
+      a.download = `${w.id}.vf`;
+      a.click();
     }
 
     function renderWorks() {
@@ -803,29 +704,27 @@
       const q = $("searchInput").value.trim().toLowerCase();
       const filtered = allWorks.filter((w) => {
         if (activeCategory !== "all" && w.category !== activeCategory) return false;
-        if (q && !w.title.toLowerCase().includes(q) && !(CAT_DISPLAY[w.category] || w.category).toLowerCase().includes(q)) return false;
+        if (q && !w.title.toLowerCase().includes(q)) return false;
         return true;
       });
-      $("filterCount").textContent = `当前显示 ${filtered.length} 部`;
+      $("channelLabel").textContent = CAT_NAME[activeCategory] || activeCategory;
+      $("filterCount").textContent = `共 ${filtered.length} 部`;
       if (!filtered.length) {
-        $("worksGrid").innerHTML = `<div style="color:var(--muted);padding:16px;">未找到符合条件的作品。</div>`;
+        $("worksGrid").innerHTML = `<div style="color:#888;padding:12px;">没有找到相关作品。</div>`;
         return;
       }
       $("worksGrid").innerHTML = filtered.map((w) => `
-        <article class="work-card" data-id="${escapeHtml(w.id)}">
-          <div class="thumb">
-            <canvas width="360" height="270"></canvas>
-            <span class="cat-tag">${escapeHtml(CAT_DISPLAY[w.category] || w.category)}</span>
-            <div class="thumb-loading" data-load="${escapeHtml(w.id)}">载入中…</div>
+        <div class="work-item" data-id="${escapeHtml(w.id)}">
+          <div class="work-thumb">
+            <canvas width="240" height="180"></canvas>
+            <div class="thumb-loading" data-load="${escapeHtml(w.id)}">载入中...</div>
           </div>
-          <div class="card-info">
-            <div class="card-title" title="${escapeHtml(w.title)}">${escapeHtml(w.title)}</div>
-            <div class="card-sub">
-              <span>${w.width}×${w.height}</span>
-              <span>${w.duration}s · ${w.sizeKB}KB</span>
-            </div>
+          <div class="work-title" title="${escapeHtml(w.title)}">${escapeHtml(w.title)}</div>
+          <div class="work-meta">
+            <span>${escapeHtml(CAT_NAME[w.category] || w.category)}</span>
+            <span>${w.sizeKB}KB</span>
           </div>
-        </article>
+        </div>
       `).join("");
 
       const byId = new Map(filtered.map((w) => [w.id, w]));
@@ -861,7 +760,7 @@
         }, { rootMargin: "160px" });
       }
 
-      document.querySelectorAll(".work-card").forEach((card) => {
+      document.querySelectorAll(".work-item").forEach((card) => {
         const work = byId.get(card.dataset.id);
         card.addEventListener("click", () => openTheater(work));
         if (cardObserver) cardObserver.observe(card);
@@ -875,14 +774,14 @@
       stagePlayer.pause();
       $("scrubRange").value = 0;
       $("scrubRange").max = work.duration || 1;
-      $("timeLabel").textContent = `0.00s / ${(work.duration || 0).toFixed(2)}s`;
-      $("playToggleBtn").textContent = "载入中…";
+      $("timeLabel").textContent = `0.00 / ${(work.duration || 0).toFixed(2)}s`;
+      $("playToggleBtn").textContent = "载入中";
       $("modalTitle").textContent = work.title;
       $("modalMeta").innerHTML = `
-        <span>分类: ${escapeHtml(CAT_DISPLAY[work.category] || work.category)}</span>
-        <span>分辨率: ${work.width}×${work.height} @ ${work.fps}fps</span>
-        <span>元件: ${work.symbolsCount} · 图层: ${work.layersCount}</span>
-        <span>体积: ${work.sizeKB} KB</span>
+        <span>分类：${escapeHtml(CAT_NAME[work.category] || work.category)}</span>
+        <span>尺寸：${work.width}×${work.height}</span>
+        <span>时长：${work.duration} 秒</span>
+        <span>大小：${work.sizeKB} KB</span>
       `;
       $("theaterModal").classList.add("open");
       try {
@@ -894,8 +793,8 @@
         stagePlayer.play();
         $("playToggleBtn").textContent = "暂停";
       } catch (err) {
-        $("playToggleBtn").textContent = "加载失败";
-        $("modalMeta").innerHTML += `<span style="color:#d9480f;">播放失败: ${escapeHtml(err?.message || String(err))}</span>`;
+        $("playToggleBtn").textContent = "失败";
+        $("modalMeta").innerHTML += `<span style="color:#cc0000;">无法播放：${escapeHtml(err?.message || String(err))}</span>`;
       }
     }
 
@@ -911,36 +810,36 @@
       const playing = stagePlayer.toggle();
       $("playToggleBtn").textContent = playing ? "暂停" : "播放";
     });
+    $("replayBtn").addEventListener("click", () => {
+      if (!currentScene) return;
+      stagePlayer.seek(0);
+      stagePlayer.play();
+      $("playToggleBtn").textContent = "暂停";
+    });
     $("scrubRange").addEventListener("input", (e) => {
       if (!currentScene) return;
       stagePlayer.pause();
       $("playToggleBtn").textContent = "播放";
       stagePlayer.seek(Number(e.target.value));
     });
-    $("downloadVfBtn").addEventListener("click", () => {
-      if (!currentWork) return;
-      const a = document.createElement("a");
-      a.href = `./${currentWork.file}`;
-      a.download = `${currentWork.id}.vf`;
-      a.click();
-    });
+    $("downloadBtn").addEventListener("click", () => downloadWork(currentWork));
 
     function switchView(viewName, cat) {
       document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${viewName}`));
-      document.querySelectorAll(".nav-item button").forEach((btn) => {
+      document.querySelectorAll(".nav-btn").forEach((btn) => {
         const matchView = btn.dataset.view === viewName;
         const matchCat = viewName !== "theater" || (cat ? btn.dataset.cat === cat : btn.dataset.cat === activeCategory);
         btn.classList.toggle("active", matchView && matchCat);
       });
       if (viewName === "theater" && cat) {
         activeCategory = cat;
-        document.querySelectorAll("#catPills .cat-pill").forEach((p) => p.classList.toggle("active", p.dataset.cat === cat));
+        document.querySelectorAll("#catLinks a").forEach((a) => a.classList.toggle("active", a.dataset.cat === cat));
         renderWorks();
       }
       if (viewName === "history") renderHistory();
     }
 
-    document.querySelectorAll(".nav-item button").forEach((btn) => {
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => switchView(btn.dataset.view, btn.dataset.cat));
     });
     document.querySelectorAll("[data-nav]").forEach((a) => {
@@ -949,11 +848,17 @@
         switchView(a.dataset.nav, a.dataset.nav === "theater" ? "all" : undefined);
       });
     });
-    document.querySelectorAll("#catPills .cat-pill").forEach((pill) => {
-      pill.addEventListener("click", () => switchView("theater", pill.dataset.cat));
+    document.querySelectorAll("#catLinks a").forEach((a) => {
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        switchView("theater", a.dataset.cat);
+      });
     });
-    $("spotlightNextBtn").addEventListener("click", () => showSpotlight(spotlightIdx + 1));
-    $("topRandomBtn").addEventListener("click", (e) => {
+    $("nextFeaturedBtn").addEventListener("click", (e) => {
+      e.preventDefault();
+      showFeatured(featuredIdx + 1);
+    });
+    $("randomPlayLink").addEventListener("click", (e) => {
       e.preventDefault();
       if (!allWorks.length) return;
       openTheater(allWorks[Math.floor(Math.random() * allWorks.length)]);
@@ -967,7 +872,7 @@
         renderWorks();
       }, 250);
     });
-    $("headerSearchForm").addEventListener("submit", (e) => {
+    $("searchForm").addEventListener("submit", (e) => {
       e.preventDefault();
       switchView("theater");
       renderWorks();
@@ -978,11 +883,11 @@
       const list = historyItems.filter((it) => !q || it.name.toLowerCase().includes(q) || it.author.toLowerCase().includes(q)).slice(0, 150);
       $("historyBody").innerHTML = list.map((it, idx) => `
         <tr>
-          <td><span class="rank-num ${idx < 3 ? "top3" : ""}">${idx + 1}</span></td>
-          <td><strong>${escapeHtml(it.name)}</strong></td>
+          <td><span class="rk ${idx < 3 ? "top" : ""}">${idx + 1}</span></td>
+          <td>${escapeHtml(it.name)}</td>
           <td>${escapeHtml(it.author)}</td>
-          <td style="font-family:var(--font-mono);color:var(--orange-dark);font-weight:700;">${it.popularity.toLocaleString()}</td>
-          <td style="font-family:var(--font-mono);">${it.sizeKB} KB</td>
+          <td style="font-family:Verdana,sans-serif;color:#cc5200;">${it.popularity.toLocaleString()}</td>
+          <td style="font-family:Verdana,sans-serif;">${it.sizeKB} KB</td>
         </tr>
       `).join("");
     }
@@ -992,25 +897,25 @@
       histTimer = setTimeout(renderHistory, 250);
     });
 
-    // Init catalog & sidebar ranking
     Promise.all([
       fetch("./catalog.json").then((r) => r.json()),
       fetch("./flashempire-history.json").then((r) => r.json()),
     ]).then(([catData, histData]) => {
       allWorks = catData.works || [];
       $("statWorks").textContent = allWorks.length;
-      showSpotlight(0);
+      showFeatured(0);
       renderWorks();
 
-      $("sideQuickList").innerHTML = allWorks.slice(0, 12).map((w) => `
+      $("sideRecentList").innerHTML = allWorks.slice(0, 12).map((w) => `
         <li>
-          <span class="quick-link" data-quick="${escapeHtml(w.id)}">${escapeHtml(w.title)}</span>
-          <span style="font-family:var(--font-mono);color:var(--faint);flex-shrink:0;">${w.sizeKB}KB</span>
+          <a href="#" data-quick="${escapeHtml(w.id)}">${escapeHtml(w.title)}</a>
+          <span class="rk-num">${w.sizeKB}KB</span>
         </li>
       `).join("");
       const byId = new Map(allWorks.map((w) => [w.id, w]));
       document.querySelectorAll("[data-quick]").forEach((el) => {
-        el.addEventListener("click", () => {
+        el.addEventListener("click", (e) => {
+          e.preventDefault();
           const w = byId.get(el.dataset.quick);
           if (w) openTheater(w);
         });
@@ -1020,11 +925,11 @@
       if (histData.totalArchived) $("statHistory").textContent = histData.totalArchived;
       $("sideRankList").innerHTML = historyItems.slice(0, 15).map((it, idx) => `
         <li>
-          <div class="rank-left">
-            <span class="rank-num ${idx < 3 ? "top3" : ""}">${idx + 1}</span>
-            <span class="rank-name" title="${escapeHtml(it.name)} - ${escapeHtml(it.author)}">${escapeHtml(it.name)}</span>
+          <div class="rank-l">
+            <span class="rk ${idx < 3 ? "top" : ""}">${idx + 1}</span>
+            <span class="rk-name" title="${escapeHtml(it.name)} - ${escapeHtml(it.author)}">${escapeHtml(it.name)}</span>
           </div>
-          <span class="rank-pop">${(it.popularity / 10000).toFixed(1)}万</span>
+          <span class="rk-num">${(it.popularity / 10000).toFixed(1)}万</span>
         </li>
       `).join("");
     });
