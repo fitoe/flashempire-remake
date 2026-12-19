@@ -625,7 +625,7 @@
     </div>
   </div>
 
-  <script src="./player.js?v=20261219c"></script>
+  <script src="./player.js?v=20261219d"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const sceneCache = new Map();
@@ -658,7 +658,7 @@
 
     async function fetchScene(work) {
       if (sceneCache.has(work.id)) return sceneCache.get(work.id);
-      const res = await fetch(`./${work.file}`);
+      const res = await fetch(`./${work.file}?v=20261219d`);
       if (!res.ok) throw new Error("load failed");
       const buf = await res.arrayBuffer();
       const json = await VectorFilmPlayer.decodeVf(buf);
@@ -905,8 +905,8 @@
     });
 
     Promise.all([
-      fetch("./catalog.json?v=20261219c").then((r) => r.json()),
-      fetch("./flashempire-history.json?v=20261219c").then((r) => r.json()),
+      fetch("./catalog.json?v=20261219d").then((r) => r.json()),
+      fetch("./flashempire-history.json?v=20261219d").then((r) => r.json()),
     ]).then(([catData, histData]) => {
       allWorks = catData.works || [];
       $("statWorks").textContent = allWorks.length;
