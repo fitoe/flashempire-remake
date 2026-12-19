@@ -184,13 +184,14 @@
       position: absolute;
       top: 8px;
       left: 8px;
-      background: rgba(24, 22, 20, 0.82);
-      color: #ff922b;
-      border: 1px solid rgba(255, 146, 43, 0.35);
+      background: rgba(18, 16, 14, 0.92);
+      color: #ffd166;
+      border: 1px solid rgba(255, 209, 102, 0.55);
       padding: 2px 8px;
       border-radius: 4px;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
     }
     .card-body { padding: 12px 14px; }
     .card-title {
@@ -352,7 +353,7 @@
         <h1>致敬中国闪客时代：纯矢量重生的现代“闪客帝国”</h1>
         <p>
           无需 Flash 插件、无需模拟器黑盒。本站通过 VectorFilm 原生 Rust 引擎（<code>import-swf</code> + <code>export .vf</code>），将经典 <code>.swf</code> 矢量图形与时间轴无损封装为
-          <strong><code>VF01</code> 压缩二进制容器（<code>.vf</code>）</strong>，在现代浏览器中以 60fps 无限清晰播放，并收录闪客帝国历史名录。
+          <strong><code>VF02</code> 零 Base64 压缩二进制容器（<code>.vf</code>）</strong>，在现代浏览器中以 60fps 无限清晰播放，并收录闪客帝国历史名录。
         </p>
       </div>
       <div class="hero-stats">
@@ -411,18 +412,18 @@
     <!-- 3. Engine & Converter -->
     <section class="view" id="view-engine">
       <div class="info-card">
-        <h2>SWF → VF01 二进制容器（<code>.vf</code>）转换管线</h2>
+        <h2>SWF → VF02 二进制容器（<code>.vf</code>）转换管线</h2>
         <p>
           不同于传统把 SWF 录成模糊 MP4 视频的做法，本项目调用 VectorFilm 原生 Rust 引擎（<code>vectorfilm-cli import-swf</code> 与 <code>export --out *.vf</code>）解析 SWF 二进制流，
-          并将其封装为 <strong><code>VF01</code> 紧凑二进制容器（20 字节魔数头 + RFC 1950 zlib 压缩矢量载荷）</strong>，前端通过浏览器原生 <code>DecompressionStream('deflate')</code> 毫秒级解包并在 <strong>VectorFilmPlayer</strong> 上 60fps 实时渲染。
+          并将其封装为 <strong><code>VF02</code> 紧凑二进制容器（20 字节魔数头 + RFC 1950 zlib 压缩矢量载荷 + 零 Base64 二进制媒体表）</strong>，前端通过浏览器原生 <code>DecompressionStream('deflate')</code> 毫秒级解包并在 <strong>VectorFilmPlayer</strong> 上 60fps 实时渲染。
         </p>
         <pre># 1. 使用 Rust 引擎无损导入 SWF 为矢量场景
 vectorfilm-cli import-swf input.swf --out scene.vf.json
 
-# 2. 编码为 VF01 压缩二进制容器 (.vf)
+# 2. 编码为 VF02 压缩二进制容器 (.vf)
 vectorfilm-cli export scene.vf.json --out movie.vf</pre>
         <p>
-          你可以在剧场中点开任意作品，点击「下载 .vf 二进制」获取原生 <code>VF01</code> 文件。
+          你可以在剧场中点开任意作品，点击「下载 .vf 二进制」获取原生 <code>VF02</code> 文件。
         </p>
       </div>
     </section>
@@ -510,7 +511,7 @@ vectorfilm-cli export scene.vf.json --out movie.vf</pre>
           <div class="card-body">
             <div class="card-title" title="${escapeHtml(w.title)}">${escapeHtml(w.title)}</div>
             <div class="card-meta">
-              <span>VF01 二进制 · ${w.symbolsCount} 元件</span>
+              <span>${escapeHtml(w.format || "VF02")} 二进制 · ${w.symbolsCount} 元件</span>
               <span>${w.duration}s · ${w.sizeKB}KB</span>
             </div>
           </div>
@@ -560,20 +561,32 @@ vectorfilm-cli export scene.vf.json --out movie.vf</pre>
 
     async function openTheater(work) {
       currentWork = work;
+      currentScene = null;
+      stagePlayer.pause();
+      $("scrubRange").value = 0;
+      $("scrubRange").max = work.duration || 1;
+      $("timeLabel").textContent = `0.00s / ${(work.duration || 0).toFixed(2)}s`;
+      $("playToggleBtn").textContent = "加载中…";
       $("modalTitle").textContent = `${work.title}（VectorFilm 纯矢量重制）`;
       $("modalMeta").innerHTML = `
         <span>来源: ${escapeHtml(work.source)}</span>
-        <span>容器格式: VF01 二进制 (${work.sizeKB} KB${work.rawKB ? ` / 原始 ${work.rawKB} KB` : ""})</span>
+        <span>容器格式: ${escapeHtml(work.format || "VF02")} 二进制 (${work.sizeKB} KB${work.rawKB ? ` / 原始 ${work.rawKB} KB` : ""})</span>
         <span>分辨率: ${work.width}×${work.height} @ ${work.fps}fps</span>
         <span>矢量元件: ${work.symbolsCount} · 图层: ${work.layersCount}</span>
       `;
       $("theaterModal").classList.add("open");
-      const scene = await fetchScene(work);
-      currentScene = scene;
-      stagePlayer.setMuted(true);
-      stagePlayer.load(scene, 0);
-      stagePlayer.play();
-      $("playToggleBtn").textContent = "暂停";
+      try {
+        const scene = await fetchScene(work);
+        if (currentWork?.id !== work.id) return;
+        currentScene = scene;
+        stagePlayer.setMuted(true);
+        stagePlayer.load(scene, 0);
+        stagePlayer.play();
+        $("playToggleBtn").textContent = "暂停";
+      } catch (err) {
+        $("playToggleBtn").textContent = "加载失败";
+        $("modalMeta").innerHTML += `<span style="color:#d9480f;">解码失败: ${escapeHtml(err?.message || String(err))}</span>`;
+      }
     }
 
     function closeTheater() {

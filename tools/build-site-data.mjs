@@ -86,7 +86,7 @@ for (const src of sources) {
         title: cleanTitle,
         category: src.category,
         source: src.label,
-        format: "VF01",
+        format: "VF02",
         file: `works/${slug}.vf`,
         sizeKB,
         rawKB,
@@ -110,7 +110,7 @@ for (const src of sources) {
 catalog.sort((a, b) => (b.layersCount + b.symbolsCount) - (a.layersCount + a.symbolsCount));
 fs.writeFileSync(
   path.join(PUBLIC_DIR, "catalog.json"),
-  JSON.stringify({ generatedAt: new Date().toISOString(), format: "VF01", count: catalog.length, works: catalog }, null, 2)
+  JSON.stringify({ generatedAt: new Date().toISOString(), format: "VF02", count: catalog.length, works: catalog }, null, 2)
 );
 console.log(`\nWrote public/catalog.json (${catalog.length} VF01 binary works).`);
 

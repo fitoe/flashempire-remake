@@ -467,9 +467,15 @@
         else if (k === "goto_and_play" || k === "goto_and_stop") {
           const t = this._resolveShotTime(act.label, act.time);
           if (t !== null) {
-            this._lastShotId = null;
-            if (k === "goto_and_stop") { this.pause(); this.seek(t); }
-            else { this.seek(t); this.play(); }
+            if (this._drawing) {
+              // Inside on_enter/on_exit during drawAt: update time without re-entering drawAt
+              this.curTime = Math.max(0, Math.min(this.project?.duration || 1, t));
+              if (k === "goto_and_stop") this.pause();
+            } else {
+              this._lastShotId = null;
+              if (k === "goto_and_stop") { this.pause(); this.seek(t); }
+              else { this.seek(t); this.play(); }
+            }
           }
         } else if (k === "set_slot" && targetLayer && act.slot) {
           let ov = this.slotOverrides.get(targetLayer);
@@ -2988,6 +2994,16 @@
     }
 
     drawAt(t) {
+      if (this._drawing) return;
+      this._drawing = true;
+      try {
+        this._drawAtInner(t);
+      } finally {
+        this._drawing = false;
+      }
+    }
+
+    _drawAtInner(t) {
       const shots = this._compiledShots || this.project?.shots;
       if (!this.project || !shots?.length) return;
       const W = this.project.canvas.width, H = this.project.canvas.height;
@@ -3280,10 +3296,12 @@
       this.onTimeUpdate(t, this.project.duration || 1, shot.id);
     }
 
-    /** Decode a native VF01 binary `.vf` container (or fallback to UTF-8 JSON). */
+    /** Decode a native VF01 or VF02 binary `.vf` container (with Zero-Base64 media table) or fallback to UTF-8 JSON. */
     static async decodeVf(arrayBuffer) {
       const bytes = new Uint8Array(arrayBuffer);
-      if (bytes.length >= 20 && bytes[0] === 0x56 && bytes[1] === 0x46 && bytes[2] === 0x30 && bytes[3] === 0x31) {
+      const isV1 = bytes.length >= 20 && bytes[0] === 0x56 && bytes[1] === 0x46 && bytes[2] === 0x30 && bytes[3] === 0x31;
+      const isV2 = bytes.length >= 20 && bytes[0] === 0x56 && bytes[1] === 0x46 && bytes[2] === 0x30 && bytes[3] === 0x32;
+      if (isV1 || isV2) {
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
         const flags = bytes[4];
         const payloadLen = view.getUint32(16, true);
@@ -3296,7 +3314,53 @@
         } else {
           text = new TextDecoder().decode(payload);
         }
-        return JSON.parse(text);
+        const scene = JSON.parse(text);
+
+        // VF02 Zero-Base64 Raw Binary Media Table -> Blob URLs ("vf://0", "vf://1", ...)
+        if (isV2 && 20 + payloadLen + 2 <= bytes.length) {
+          let offset = 20 + payloadLen;
+          const mediaCount = view.getUint16(offset, true);
+          offset += 2;
+          if (mediaCount > 0) {
+            const decoder = new TextDecoder();
+            const blobUrls = new Array(mediaCount);
+            for (let i = 0; i < mediaCount && offset + 5 <= bytes.length; i++) {
+              const mimeLen = bytes[offset++];
+              const mime = decoder.decode(bytes.subarray(offset, offset + mimeLen)) || "application/octet-stream";
+              offset += mimeLen;
+              const dataLen = view.getUint32(offset, true);
+              offset += 4;
+              const chunk = bytes.subarray(offset, offset + dataLen);
+              offset += dataLen;
+              blobUrls[i] = URL.createObjectURL(new Blob([chunk], { type: mime }));
+            }
+            const patchRefs = (node) => {
+              if (!node || typeof node !== "object") return;
+              if (Array.isArray(node)) {
+                for (let i = 0; i < node.length; i++) {
+                  if (typeof node[i] === "string" && node[i].startsWith("vf://")) {
+                    const idx = Number(node[i].slice(5));
+                    if (blobUrls[idx]) node[i] = blobUrls[idx];
+                  } else {
+                    patchRefs(node[i]);
+                  }
+                }
+                return;
+              }
+              for (const k of Object.keys(node)) {
+                const v = node[k];
+                if (typeof v === "string" && v.startsWith("vf://")) {
+                  const idx = Number(v.slice(5));
+                  if (blobUrls[idx]) node[k] = blobUrls[idx];
+                } else if (v && typeof v === "object") {
+                  patchRefs(v);
+                }
+              }
+            };
+            patchRefs(scene);
+          }
+        }
+        return scene;
       }
       return JSON.parse(new TextDecoder().decode(bytes));
     }
