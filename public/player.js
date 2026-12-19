@@ -37,6 +37,7 @@
       this.svgPathCache = new Map();
       this.extentCache = new Map();
       this.symbolBitmapCache = new Map();
+      this._symbolBoundsCache = new Map();
       this.debugRig = false;
       this.grainCanvas = null;
       this.bloomCanvas = null;
@@ -144,6 +145,100 @@
       let ov = this.slotOverrides.get(layer.id);
       if (!ov) { ov = {}; this.slotOverrides.set(layer.id, ov); }
       ov.state = state;
+      ov.button_state = state;
+    }
+
+    _parseSvgPathBounds(d) {
+      if (!d || typeof d !== "string") return null;
+      const tokens = d.match(/[a-zA-Z]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi);
+      if (!tokens || tokens.length < 3) return null;
+      let i = 0, cmd = "", cx = 0, cy = 0, sx = 0, sy = 0;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const push = (x, y) => {
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+      };
+      const num = () => (i < tokens.length ? parseFloat(tokens[i++]) : 0);
+      while (i < tokens.length) {
+        if (/^[a-zA-Z]$/.test(tokens[i])) { cmd = tokens[i++]; }
+        else if (!cmd) { i++; continue; }
+        switch (cmd) {
+          case "M": cx = num(); cy = num(); sx = cx; sy = cy; push(cx, cy); cmd = "L"; break;
+          case "m": cx += num(); cy += num(); sx = cx; sy = cy; push(cx, cy); cmd = "l"; break;
+          case "L": case "T": cx = num(); cy = num(); push(cx, cy); break;
+          case "l": case "t": cx += num(); cy += num(); push(cx, cy); break;
+          case "H": cx = num(); push(cx, cy); break;
+          case "h": cx += num(); push(cx, cy); break;
+          case "V": cy = num(); push(cx, cy); break;
+          case "v": cy += num(); push(cx, cy); break;
+          case "Q": case "S": { const x1 = num(), y1 = num(); cx = num(); cy = num(); push(x1, y1); push(cx, cy); break; }
+          case "q": case "s": { const x1 = cx + num(), y1 = cy + num(); cx += num(); cy += num(); push(x1, y1); push(cx, cy); break; }
+          case "C": { const x1 = num(), y1 = num(), x2 = num(), y2 = num(); cx = num(); cy = num(); push(x1, y1); push(x2, y2); push(cx, cy); break; }
+          case "c": { const x1 = cx + num(), y1 = cy + num(), x2 = cx + num(), y2 = cy + num(); cx += num(); cy += num(); push(x1, y1); push(x2, y2); push(cx, cy); break; }
+          case "A": { num(); num(); num(); num(); num(); cx = num(); cy = num(); push(cx, cy); break; }
+          case "a": { num(); num(); num(); num(); num(); cx += num(); cy += num(); push(cx, cy); break; }
+          case "Z": case "z": cx = sx; cy = sy; cmd = ""; break;
+          default: i++; break;
+        }
+      }
+      return isFinite(minX) ? [minX, minY, maxX, maxY] : null;
+    }
+
+    _getSymbolLocalBounds(symId, depth = 0) {
+      if (!symId || depth > 8) return null;
+      if (this._symbolBoundsCache.has(symId)) return this._symbolBoundsCache.get(symId);
+      const sym = this.symMap.get(symId);
+      if (!sym) return null;
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      const merge = (b) => {
+        if (!b) return;
+        if (b[0] < minX) minX = b[0]; if (b[1] < minY) minY = b[1];
+        if (b[2] > maxX) maxX = b[2]; if (b[3] > maxY) maxY = b[3];
+      };
+      for (const part of sym.parts || []) {
+        const d = part?.shape?.d;
+        const b = this._parseSvgPathBounds(d);
+        if (b) {
+          const ox = part.offset?.[0] || 0, oy = part.offset?.[1] || 0;
+          merge([b[0] + ox, b[1] + oy, b[2] + ox, b[3] + oy]);
+        }
+      }
+      for (const l of sym.layers || []) {
+        if (l.is_mask) continue;
+        let lb = null;
+        if (l.vector_shape?.d) lb = this._parseSvgPathBounds(l.vector_shape.d);
+        else if (l.symbol_instance?.symbol) lb = this._getSymbolLocalBounds(l.symbol_instance.symbol, depth + 1);
+        if (!lb) continue;
+        const pos = Array.isArray(l.transform?.position) ? l.transform.position : [0, 0];
+        const sc = Array.isArray(l.transform?.scale) ? l.transform.scale : [1, 1];
+        const x0 = pos[0] + lb[0] * sc[0], x1 = pos[0] + lb[2] * sc[0];
+        const y0 = pos[1] + lb[1] * sc[1], y1 = pos[1] + lb[3] * sc[1];
+        merge([Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)]);
+      }
+      const res = isFinite(minX) ? [minX, minY, maxX, maxY] : null;
+      this._symbolBoundsCache.set(symId, res);
+      return res;
+    }
+
+    _symbolScreenBounds(ctx, symId, pad = 4) {
+      const m = ctx.getTransform();
+      const lb = this._getSymbolLocalBounds(symId);
+      const x0 = (lb ? lb[0] : -24) - pad;
+      const y0 = (lb ? lb[1] : -24) - pad;
+      const x1 = (lb ? lb[2] : 24) + pad;
+      const y1 = (lb ? lb[3] : 24) + pad;
+      const pts = [
+        m.transformPoint(new DOMPoint(x0, y0)),
+        m.transformPoint(new DOMPoint(x1, y0)),
+        m.transformPoint(new DOMPoint(x0, y1)),
+        m.transformPoint(new DOMPoint(x1, y1)),
+      ];
+      return [
+        Math.min(pts[0].x, pts[1].x, pts[2].x, pts[3].x),
+        Math.min(pts[0].y, pts[1].y, pts[2].y, pts[3].y),
+        Math.max(pts[0].x, pts[1].x, pts[2].x, pts[3].x),
+        Math.max(pts[0].y, pts[1].y, pts[2].y, pts[3].y),
+      ];
     }
 
     _getInteraction(layer) {
@@ -601,8 +696,9 @@
               src.start();
             }).catch(() => {});
           }
-        } else if (k === "open_url") {
-          // Blocked in archive viewer to prevent legacy SWF sponsor popups
+        } else if (k === "open_url" && typeof act.url === "string" && /^https?:\/\//i.test(act.url)) {
+          // Sandboxed: prevent legacy SWF getURL sponsor popups on archive portal
+          this._prof.eventLog.push(`blocked open_url: ${act.url}`);
         }
       }
     }
@@ -787,6 +883,7 @@
       this.taperCache.clear();
       this.extentCache.clear();
       this.symbolBitmapCache.clear();
+      this._symbolBoundsCache.clear();
       this.firedCues.clear();
       this.audioBuffers.clear();
       this.audioRawCache.clear();
@@ -839,12 +936,14 @@
       }
       this._startAudioTracks(this.curTime);
       this._syncAudio(Math.max(0, this.curTime - 0.05), this.curTime);
+      if (typeof this.onPlayStateChange === "function") this.onPlayStateChange(true);
     }
 
     pause() {
       this.playing = false;
       this.lastTs = 0;
       this._stopAudio();
+      if (typeof this.onPlayStateChange === "function") this.onPlayStateChange(false);
     }
 
     toggle() {
@@ -1150,12 +1249,21 @@
         const buf = this.audioBuffers.get(tr.source);
         if (!buf) continue;
         const startAt = tr.start || 0;
-        const trackDur = tr.duration > 0 ? tr.duration : (tr.loop ? Math.max(0.1, projDur - startAt) : buf.duration);
-        const endAt = startAt + trackDur;
+        const loops = tr.loop_count && tr.loop_count > 1 ? tr.loop_count : 0;
+        const isLoop = !!(tr.loop || loops > 1);
+        let trackDur = tr.duration > 0
+          ? tr.duration
+          : loops > 1
+            ? buf.duration * loops
+            : (tr.loop ? Math.max(0.1, projDur - startAt) : buf.duration);
+        let endAt = startAt + trackDur;
+        if (typeof tr.stop_at === "number" && tr.stop_at > startAt) {
+          endAt = Math.min(endAt, tr.stop_at);
+        }
         if (atTime >= endAt) continue;
         const src = ac.createBufferSource();
         src.buffer = buf;
-        src.loop = !!tr.loop;
+        src.loop = isLoop;
         const effRate = ((tr.rate && tr.rate > 0.25 && tr.rate < 4) ? tr.rate : 1.0) * playRate;
         src.playbackRate.value = Math.max(0.25, Math.min(4.0, effRate));
         if (tr.detune) src.detune.value = tr.detune;
@@ -1186,7 +1294,11 @@
           head = lp;
         }
         head.connect(g);
-        const dest = tr.kind === "voice" ? this.voiceAnalyser : tr.kind === "bgm" ? this.bgmGain : this._audioOut();
+        const dest = tr.kind === "voice"
+          ? this.voiceAnalyser
+          : tr.kind === "bgm"
+            ? this.bgmGain
+            : (this._audioBus ? this._audioBus(tr.kind) : this._audioOut());
         g.connect(dest);
         if (tr.echo && tr.echo > 0.01) {
           const dl = ac.createDelay(1.0);
@@ -1355,7 +1467,12 @@
           const dt = ((ts - this.lastTs) / 1000) * this.playbackRate;
           const next = this.curTime + dt;
           if (next >= dur) {
-            if (this.loop) {
+            const lastShot = this._compiledShots?.[this._compiledShots.length - 1];
+            const stopAtEnd = Array.isArray(lastShot?.on_exit) && lastShot.on_exit.some((a) => a?.action === "stop");
+            if (stopAtEnd) {
+              this.curTime = Math.max(0, dur - 0.002);
+              this.pause();
+            } else if (this.loop) {
               this.curTime = next % dur;
             } else {
               this.curTime = dur;
@@ -1957,6 +2074,7 @@
       const fillRule = (d.match(/[Mm]/g) || []).length > 1 ? "evenodd" : "nonzero";
 
       if (vs.fill || ovColor) {
+        let customFilled = false;
         if (ovColor) {
           ctx.fillStyle = this._rgba(ovColor, 1);
         } else if (vs.fill.kind === "solid") {
@@ -1982,8 +2100,42 @@
             g.addColorStop(1, this._rgba(this._sample(vs.fill.color_outer, t, [0, 0, 0, 255]), 1));
           }
           ctx.fillStyle = g;
+        } else if (vs.fill.kind === "matrix_radial_gradient" && Array.isArray(vs.fill.matrix)) {
+          customFilled = true;
+          const [a, b, c, dM, tx, ty] = vs.fill.matrix;
+          const focal = Math.max(-0.98, Math.min(0.98, vs.fill.focal_point || 0));
+          ctx.save();
+          ctx.clip(p2d, fillRule);
+          ctx.transform(a, b, c, dM, tx, ty);
+          const g = ctx.createRadialGradient(focal * 819.2, 0, 0, 0, 0, 819.2);
+          if (vs.fill.stops && vs.fill.stops.length >= 2) {
+            for (const s of vs.fill.stops) g.addColorStop(s.offset, this._rgba(this._sample(s.color, t, [255, 255, 255, 255]), 1));
+          } else {
+            g.addColorStop(0, this._rgba(this._sample(vs.fill.color_inner, t, [255, 255, 255, 255]), 1));
+            g.addColorStop(1, this._rgba(this._sample(vs.fill.color_outer, t, [0, 0, 0, 255]), 1));
+          }
+          ctx.fillStyle = g;
+          ctx.fillRect(-16384, -16384, 32768, 32768);
+          ctx.restore();
+        } else if (vs.fill.kind === "bitmap" && vs.fill.source) {
+          customFilled = true;
+          const rec = this._getOrLoadImage(vs.fill.source);
+          if (rec && rec.loaded && !rec.failed && rec.img) {
+            ctx.save();
+            ctx.imageSmoothingEnabled = vs.fill.smoothed !== false;
+            const pat = ctx.createPattern(rec.img, vs.fill.repeat ? "repeat" : "no-repeat");
+            if (pat) {
+              if (Array.isArray(vs.fill.matrix) && vs.fill.matrix.length === 6 && typeof DOMMatrix !== "undefined" && pat.setTransform) {
+                const [a, b, c, dM, tx, ty] = vs.fill.matrix;
+                pat.setTransform(new DOMMatrix([a, b, c, dM, tx, ty]));
+              }
+              ctx.fillStyle = pat;
+              ctx.fill(p2d, fillRule);
+            }
+            ctx.restore();
+          }
         }
-        ctx.fill(p2d, fillRule);
+        if (!customFilled) ctx.fill(p2d, fillRule);
 
         // Scale-Aware Scene-Light Auto Cel-Shading & Rim Light
         // Skips tiny detail shapes (< 42px) and soft radial gradients (blush/glow/halo) so details never get haloed!
@@ -2695,17 +2847,17 @@
     }
 
     _drawSymbol(ctx, inst, localT, depth) {
-      if (depth > 4) return;
+      if (depth > 24) return;
       const sym = this.symMap.get(inst.symbol);
       if (!sym) return;
       if (sym.glyph_runs && sym.glyph_runs.length) {
         this._drawGlyphRuns(ctx, sym.glyph_runs);
       }
       if (this._tryDrawCachedStaticSymbol(ctx, sym, inst)) return;
-      const dur = Math.max(0.05, sym.duration || 1.0);
+      const dur = sym.duration > 0 ? sym.duration : 1.0;
       let st = localT * (inst.speed ?? 1.0) + (inst.time_offset || 0);
       if (inst.play_mode === "single_frame" && inst.frame_time != null) st = inst.frame_time;
-      else if (inst.play_mode === "play_once") st = Math.max(0, Math.min(dur, st));
+      else if (inst.play_mode === "play_once") st = Math.max(0, Math.min(Math.max(0, dur - 0.002), st));
       else st = ((st % dur) + dur) % dur;
 
       // Resolve Active Slots (instance overrides symbol defaults)
@@ -2819,7 +2971,7 @@
           if (l.slot && l.slot_variant !== undefined && activeSlots[l.slot] !== undefined) {
             if (activeSlots[l.slot] !== l.slot_variant) continue;
           }
-          if (l.visibility && (st < l.visibility.from || st > l.visibility.to)) continue;
+          if (l.visibility && (st < l.visibility.from || (st >= l.visibility.to && l.visibility.to < dur - 0.0012))) continue;
           const tf = this._resolveTf(l, st, sById, sCache, rigVals, skelMap);
           if (tf.opacity <= 0.002) continue;
           items.push({ kind: "layer", l, tf, z: tf.z || 0, seq: seq++ });
@@ -2870,13 +3022,29 @@
           if (px || py) ctx.translate(px, py);
           if (tf.rotation) ctx.rotate((tf.rotation * Math.PI) / 180);
           ctx.scale(tf.scale[0], tf.scale[1]);
+          if (Array.isArray(l.skew) && l.skew.length === 2) {
+            const skx = Math.tan(((l.skew[0] || 0) * Math.PI) / 180);
+            const sky = Math.tan(((l.skew[1] || 0) * Math.PI) / 180);
+            ctx.transform(1, sky, skx, 1, 0, 0);
+          }
           if (px || py) ctx.translate(-px, -py);
           this._filters(ctx, l.filters, st);
           if (l.procedural_mouth) this._drawProceduralMouth(ctx, l.procedural_mouth, rigVals);
           else if (l.image) this._drawImagePart(ctx, l.image);
-          else if (l.video) this._drawVideoPart(ctx, l.video, t);
+          else if (l.video) this._drawVideoPart(ctx, l.video, st);
           else if (l.vector_shape) this._drawShape(ctx, l.vector_shape, st, ov[l.id], l.cel_shade);
-          if (l.symbol_instance) this._drawSymbol(ctx, l.symbol_instance, st, depth + 1);
+          if (l.symbol_instance) {
+            const prevActiveId = this._activeLayerId;
+            this._activeLayerId = l.id;
+            this._drawSymbol(ctx, l.symbol_instance, st, depth + 1);
+            this._activeLayerId = prevActiveId;
+            const subInter = this._getInteraction(l);
+            if (subInter) {
+              const subBox = this._symbolScreenBounds(ctx, l.symbol_instance.symbol, subInter.hit_padding ?? 4);
+              this._layerBoxes.set(l.id, subBox);
+              this._hitRegions.push({ layer: l, bounds: subBox });
+            }
+          }
           ctx.restore();
         }
       }
@@ -3156,7 +3324,7 @@
         const l = combinedLayers[idx];
         if (l.is_mask) continue;
         if (this.visOverrides.has(l.id) && !this.visOverrides.get(l.id)) continue;
-        if (l.visibility && (localT < l.visibility.from || localT > l.visibility.to)) continue;
+        if (l.visibility && (localT < l.visibility.from || (localT >= l.visibility.to && l.visibility.to < shot.duration - 1e-4))) continue;
         const tf = this._resolveTf(l, localT, byId, tfCache, null);
         // Apply VF-Action live property overrides (`set_prop` / `tween_prop` / drag-and-drop)
         const pov = this.propOverrides.get(l.id);
@@ -3230,12 +3398,17 @@
         }
         this._filters(ctx, l.filters, localT);
         if (Array.isArray(l.color_transform) && l.color_transform.length >= 7) {
-          const [rm, gm, bm, , ra, ga, ba] = l.color_transform;
-          const lumMult = Math.max(0.05, (rm + gm + bm) / 3);
-          const lumAdd = (ra + ga + ba) / (3 * 255);
-          const br = Math.max(0.05, Math.min(3.5, lumMult + lumAdd));
+          const [rm, gm, bm, am = 1, ra, ga, ba, aa = 0] = l.color_transform;
           const prevF = ctx.filter && ctx.filter !== "none" ? ctx.filter + " " : "";
-          ctx.filter = `${prevF}brightness(${br.toFixed(2)})`;
+          const cxUrl = this._getCxformFilterUrl(rm, gm, bm, am, ra, ga, ba, aa);
+          if (cxUrl) {
+            ctx.filter = `${prevF}url(#${cxUrl})`;
+          } else {
+            const lumMult = Math.max(0.05, (rm + gm + bm) / 3);
+            const lumAdd = (ra + ga + ba) / (3 * 255);
+            const br = Math.max(0.05, Math.min(3.5, lumMult + lumAdd));
+            ctx.filter = `${prevF}brightness(${br.toFixed(2)})`;
+          }
         }
         // Camera Auto Depth-of-Field Blur (foreground/background optical bokeh!)
         if (!l.screen_space && cam.aperture > 0.001 && cam.focus_z !== undefined) {
@@ -3275,22 +3448,29 @@
         } else if (l.symbol_instance) {
           this._drawSymbol(ctx, l.symbol_instance, localT, 0);
           const inter = this._getInteraction(l);
-          const m = ctx.getTransform();
-          const pad = inter?.hit_padding || 48;
-          const p0 = m.transformPoint(new DOMPoint(-pad, -pad));
-          const p1 = m.transformPoint(new DOMPoint(pad, pad));
-          const box = [Math.min(p0.x, p1.x), Math.min(p0.y, p1.y), Math.max(p0.x, p1.x), Math.max(p0.y, p1.y)];
+          const pad = inter?.hit_padding ?? 4;
+          const box = this._symbolScreenBounds(ctx, l.symbol_instance.symbol, pad);
           this._layerBoxes.set(l.id, box);
           if (inter) {
             this._hitRegions.push({ layer: l, bounds: box });
           }
         } else if (l.text) {
           const tx = l.text;
-          ctx.font = `${tx.font_size}px ${tx.font_family || '"Microsoft YaHei", system-ui, sans-serif'}`;
+          const famParts = [tx.font_family || '"Microsoft YaHei"'];
+          if (Array.isArray(tx.font_fallback) && tx.font_fallback.length) {
+            famParts.push(...tx.font_fallback);
+          }
+          famParts.push("system-ui", "sans-serif");
+          ctx.font = `${tx.font_size}px ${famParts.join(", ")}`;
           ctx.textAlign = tx.align === "center" ? "center" : tx.align === "right" ? "right" : "left";
           ctx.textBaseline = l.anchor === "center" ? "middle" : "top";
+          if (tx.input) {
+            this._syncInputOverlay(l, tx, ctx.getTransform());
+          }
           // Live Flash-style variable interpolation in text (`{{varName}}`)
-          const rawContent = String(tx.content || "").replace(/\{\{(\w+)\}\}/g, (_, k) => (this.vars[k] !== undefined ? String(this.vars[k]) : ""));
+          const boundVal = tx.var_name && this.vars[tx.var_name] !== undefined ? String(this.vars[tx.var_name]) : null;
+          const srcText = boundVal !== null ? boundVal : String(tx.content || (tx.input ? (tx.placeholder || "") : ""));
+          const rawContent = srcText.replace(/\{\{(\w+)\}\}/g, (_, k) => (this.vars[k] !== undefined ? String(this.vars[k]) : ""));
           const lines = this._wrapLines(ctx, rawContent, tx.max_width || 0);
           const lh = tx.font_size * (tx.line_height || 1.3);
           const startY = l.anchor === "center" ? -((lines.length - 1) * lh) * 0.5 : 0;
@@ -3369,6 +3549,9 @@
         }
       }
       ctx.restore();
+      if (Array.isArray(shot.skeletons) && shot.skeletons.length) {
+        this._drawShotWeightedMeshes(ctx, shot, localT);
+      }
       const _nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
       if (this._prof._lastFrameTs > 0) {
         const dtMs = Math.max(1, _nowMs - this._prof._lastFrameTs);
@@ -3379,6 +3562,140 @@
       this._prof._lastFrameTs = _nowMs;
       this._prof.activeLayers = (shot.layers || []).length + this.spawnedLayers.length;
       this.onTimeUpdate(t, this.project.duration || 1, shot.id);
+    }
+
+    _syncInputOverlay(layer, tx, matrix) {
+      if (typeof document === "undefined" || !this.canvas || !this.canvas.parentElement) return;
+      if (!this._inputOverlays) this._inputOverlays = new Map();
+      let el = this._inputOverlays.get(layer.id);
+      if (!el) {
+        el = document.createElement(tx.multiline ? "textarea" : "input");
+        el.placeholder = tx.placeholder || "";
+        el.value = (tx.var_name && this.vars[tx.var_name] !== undefined) ? String(this.vars[tx.var_name]) : (tx.content || "");
+        el.style.cssText = "position:absolute;z-index:20;background:rgba(15,23,42,0.72);color:#f8fafc;border:1px solid rgba(148,163,184,0.45);border-radius:6px;padding:4px 8px;outline:none;box-sizing:border-box;";
+        el.addEventListener("input", () => {
+          tx.content = el.value;
+          if (tx.var_name) this.vars[tx.var_name] = el.value;
+          if (!this.playing && this.project) this.drawAt(this.curTime);
+        });
+        const parent = this.canvas.parentElement;
+        if (getComputedStyle(parent).position === "static") parent.style.position = "relative";
+        parent.appendChild(el);
+        this._inputOverlays.set(layer.id, el);
+      }
+      const rect = this.canvas.getBoundingClientRect();
+      const cw = this.canvas.width || 1280, ch = this.canvas.height || 720;
+      const scale = Math.min(rect.width / cw, rect.height / ch);
+      const offX = (rect.width - cw * scale) * 0.5, offY = (rect.height - ch * scale) * 0.5;
+      const pt = matrix.transformPoint(new DOMPoint(0, 0));
+      el.style.left = `${offX + pt.x * scale}px`;
+      el.style.top = `${offY + pt.y * scale}px`;
+      el.style.width = `${Math.max(80, (tx.max_width || 220) * scale)}px`;
+      el.style.fontSize = `${Math.max(11, (tx.font_size || 18) * scale)}px`;
+    }
+
+    _drawShotWeightedMeshes(ctx, shot, localT) {
+      for (const skel of shot.skeletons || []) {
+        if (!Array.isArray(skel.weighted_meshes) || !skel.weighted_meshes.length) continue;
+        // Evaluate bone rest & current transforms
+        const origin = this._sample(skel.origin, localT, [0, 0]);
+        const restBones = new Map();
+        const curBones = new Map();
+        for (const b of skel.bones || []) {
+          const rp = b.parent ? restBones.get(b.parent) : null;
+          const rParEnd = rp ? rp.end : origin;
+          const rParAng = rp ? rp.angle : 0;
+          const rRad = (rParAng * Math.PI) / 180;
+          const rs = [
+            rParEnd[0] + (b.rest_pos?.[0] || 0) * Math.cos(rRad) - (b.rest_pos?.[1] || 0) * Math.sin(rRad),
+            rParEnd[1] + (b.rest_pos?.[0] || 0) * Math.sin(rRad) + (b.rest_pos?.[1] || 0) * Math.cos(rRad),
+          ];
+          const rAng = rParAng + (b.rest_angle || 0);
+          const rAR = (rAng * Math.PI) / 180;
+          restBones.set(b.id, { start: rs, end: [rs[0] + (b.length || 0) * Math.cos(rAR), rs[1] + (b.length || 0) * Math.sin(rAR)], angle: rAng });
+
+          const cp = b.parent ? curBones.get(b.parent) : null;
+          const cParEnd = cp ? cp.end : origin;
+          const cParAng = cp ? cp.angle : 0;
+          const cRad = (cParAng * Math.PI) / 180;
+          const cs = [
+            cParEnd[0] + (b.rest_pos?.[0] || 0) * Math.cos(cRad) - (b.rest_pos?.[1] || 0) * Math.sin(cRad),
+            cParEnd[1] + (b.rest_pos?.[0] || 0) * Math.sin(cRad) + (b.rest_pos?.[1] || 0) * Math.cos(cRad),
+          ];
+          const delta = this._sample(b.pose_angle, localT, 0);
+          const cAng = cParAng + (b.rest_angle || 0) + delta;
+          const cAR = (cAng * Math.PI) / 180;
+          curBones.set(b.id, { start: cs, end: [cs[0] + (b.length || 0) * Math.cos(cAR), cs[1] + (b.length || 0) * Math.sin(cAR)], angle: cAng });
+        }
+        for (const wm of skel.weighted_meshes) {
+          const pts = (wm.vertices || []).map((v) => {
+            let sx = 0, sy = 0, tw = 0;
+            for (const bw of v.weights || []) {
+              const rb = restBones.get(bw.bone), cb = curBones.get(bw.bone);
+              if (!rb || !cb || bw.weight <= 0) continue;
+              const da = ((cb.angle - rb.angle) * Math.PI) / 180;
+              const lx = v.rest_pos[0] - rb.start[0], ly = v.rest_pos[1] - rb.start[1];
+              sx += (cb.start[0] + lx * Math.cos(da) - ly * Math.sin(da)) * bw.weight;
+              sy += (cb.start[1] + lx * Math.sin(da) + ly * Math.cos(da)) * bw.weight;
+              tw += bw.weight;
+            }
+            return { pos: tw > 1e-6 ? [sx / tw, sy / tw] : v.rest_pos, color: v.color || [255, 255, 255, 255] };
+          });
+          const idx = wm.indices || [];
+          ctx.save();
+          for (let i = 0; i + 2 < idx.length; i += 3) {
+            const p0 = pts[idx[i]], p1 = pts[idx[i + 1]], p2 = pts[idx[i + 2]];
+            if (!p0 || !p1 || !p2) continue;
+            ctx.beginPath();
+            ctx.moveTo(p0.pos[0], p0.pos[1]);
+            ctx.lineTo(p1.pos[0], p1.pos[1]);
+            ctx.lineTo(p2.pos[0], p2.pos[1]);
+            ctx.closePath();
+            ctx.fillStyle = this._rgba(p0.color, 1);
+            ctx.fill();
+            if (wm.outline_color) {
+              ctx.strokeStyle = this._rgba(wm.outline_color, 1);
+              ctx.lineWidth = wm.outline_width || 1.5;
+              ctx.stroke();
+            }
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    _getCxformFilterUrl(rm, gm, bm, am, ra, ga, ba, aa) {
+      if (typeof document === "undefined") return null;
+      const key = `${rm.toFixed(2)}_${gm.toFixed(2)}_${bm.toFixed(2)}_${am.toFixed(2)}_${Math.round(ra)}_${Math.round(ga)}_${Math.round(ba)}_${Math.round(aa)}`;
+      if (!this._cxFilters) this._cxFilters = new Map();
+      if (this._cxFilters.has(key)) return this._cxFilters.get(key);
+      if (!this._cxSvg) {
+        const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        svg.setAttribute("width", "0");
+        svg.setAttribute("height", "0");
+        svg.style.cssText = "position:absolute;width:0;height:0;pointer-events:none;";
+        const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+        svg.appendChild(defs);
+        document.body.appendChild(svg);
+        this._cxSvg = defs;
+      }
+      const id = `vf_cx_${this._cxFilters.size + 1}`;
+      const flt = document.createElementNS("http://www.w3.org/2000/svg", "filter");
+      flt.setAttribute("id", id);
+      flt.setAttribute("color-interpolation-filters", "sRGB");
+      const mat = document.createElementNS("http://www.w3.org/2000/svg", "feColorMatrix");
+      mat.setAttribute("type", "matrix");
+      const vals = [
+        rm, 0, 0, 0, ra / 255,
+        0, gm, 0, 0, ga / 255,
+        0, 0, bm, 0, ba / 255,
+        0, 0, 0, am, aa / 255,
+      ].map((v) => Number(v).toFixed(4)).join(" ");
+      mat.setAttribute("values", vals);
+      flt.appendChild(mat);
+      this._cxSvg.appendChild(flt);
+      this._cxFilters.set(key, id);
+      return id;
     }
 
     _initStateMachines(project) {

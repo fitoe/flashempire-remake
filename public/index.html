@@ -482,9 +482,9 @@
 
     <div class="nav-bar">
       <button class="nav-btn active" data-view="theater" data-cat="all">首 页</button>
-      <button class="nav-btn" data-view="theater" data-cat="经典动画">动 画</button>
-      <button class="nav-btn" data-view="theater" data-cat="闪客互动">互 动</button>
-      <button class="nav-btn" data-view="theater" data-cat="经典重制">游 戏</button>
+      <button class="nav-btn" data-view="theater" data-cat="动画">动 画</button>
+      <button class="nav-btn" data-view="theater" data-cat="MTV">M T V</button>
+      <button class="nav-btn" data-view="theater" data-cat="游戏">游 戏</button>
       <button class="nav-btn" data-view="history">排 行 名 录</button>
     </div>
 
@@ -511,8 +511,9 @@
                 <div class="featured-meta">
                   <h2 id="featuredTitle">载入中...</h2>
                   <table class="featured-table">
+                    <tr><td>作者：</td><td id="featuredAuthor">--</td></tr>
                     <tr><td>分类：</td><td id="featuredCat">--</td></tr>
-                    <tr><td>尺寸：</td><td id="featuredSize">--</td></tr>
+                    <tr><td>人气：</td><td id="featuredPop">--</td></tr>
                     <tr><td>时长：</td><td id="featuredDur">--</td></tr>
                     <tr><td>大小：</td><td id="featuredKB">--</td></tr>
                   </table>
@@ -534,9 +535,9 @@
                 <div class="cat-row">
                   <div class="cat-links" id="catLinks">
                     <a href="#" class="active" data-cat="all">全部</a>
-                    <a href="#" data-cat="经典动画">动画</a>
-                    <a href="#" data-cat="闪客互动">互动</a>
-                    <a href="#" data-cat="经典重制">游戏</a>
+                    <a href="#" data-cat="动画">动画</a>
+                    <a href="#" data-cat="MTV">MTV</a>
+                    <a href="#" data-cat="游戏">游戏</a>
                   </div>
                   <span style="color:#888888;">点击缩略图直接播放</span>
                 </div>
@@ -625,7 +626,7 @@
     </div>
   </div>
 
-  <script src="./player.js?v=20261219d"></script>
+  <script src="./player.js?v=20261219n"></script>
   <script>
     const $ = (id) => document.getElementById(id);
     const sceneCache = new Map();
@@ -640,9 +641,9 @@
 
     const CAT_NAME = {
       all: "全部作品",
-      "经典动画": "动画",
-      "闪客互动": "互动",
-      "经典重制": "游戏",
+      "动画": "动画",
+      "MTV": "MTV",
+      "游戏": "游戏",
     };
 
     const featuredPlayer = new VectorFilmPlayer($("featuredCanvas"));
@@ -651,6 +652,9 @@
       $("scrubRange").value = t;
       $("timeLabel").textContent = `${t.toFixed(2)} / ${(dur || 0).toFixed(2)}s`;
     });
+    stagePlayer.onPlayStateChange = (playing) => {
+      $("playToggleBtn").textContent = playing ? "暂停" : "播放";
+    };
 
     function escapeHtml(s) {
       return String(s || "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
@@ -658,7 +662,7 @@
 
     async function fetchScene(work) {
       if (sceneCache.has(work.id)) return sceneCache.get(work.id);
-      const res = await fetch(`./${work.file}?v=20261219d`);
+      const res = await fetch(`./${work.file}?v=20261219n`);
       if (!res.ok) throw new Error("load failed");
       const buf = await res.arrayBuffer();
       const json = await VectorFilmPlayer.decodeVf(buf);
@@ -677,9 +681,10 @@
       featuredIdx = ((idx % allWorks.length) + allWorks.length) % allWorks.length;
       const w = allWorks[featuredIdx];
       $("featuredTitle").textContent = w.title;
+      $("featuredAuthor").textContent = `${w.author || "匿名闪客"}${w.year ? ` (${w.year})` : ""}`;
       $("featuredCat").textContent = CAT_NAME[w.category] || w.category;
-      $("featuredSize").textContent = `${w.width} × ${w.height}`;
-      $("featuredDur").textContent = `${w.duration} 秒`;
+      $("featuredPop").textContent = w.popularity ? w.popularity.toLocaleString() : "--";
+      $("featuredDur").textContent = `${w.duration} 秒 (${w.width}×${w.height})`;
       $("featuredKB").textContent = `${w.sizeKB} KB`;
       $("featuredThumb").onclick = () => openTheater(w);
       $("featuredPlayBtn").onclick = () => openTheater(w);
@@ -706,7 +711,7 @@
       const q = $("searchInput").value.trim().toLowerCase();
       const filtered = allWorks.filter((w) => {
         if (activeCategory !== "all" && w.category !== activeCategory) return false;
-        if (q && !w.title.toLowerCase().includes(q)) return false;
+        if (q && !w.title.toLowerCase().includes(q) && !(w.author || "").toLowerCase().includes(q)) return false;
         return true;
       });
       $("channelLabel").textContent = CAT_NAME[activeCategory] || activeCategory;
@@ -723,8 +728,8 @@
           </div>
           <div class="work-title" title="${escapeHtml(w.title)}">${escapeHtml(w.title)}</div>
           <div class="work-meta">
-            <span>${escapeHtml(CAT_NAME[w.category] || w.category)}</span>
-            <span>${w.sizeKB}KB</span>
+            <span>${escapeHtml(w.author || "匿名")}</span>
+            <span>${w.popularity ? `${(w.popularity / 10000).toFixed(1)}万` : `${w.sizeKB}KB`}</span>
           </div>
         </div>
       `).join("");
@@ -780,7 +785,9 @@
       $("playToggleBtn").textContent = "载入中";
       $("modalTitle").textContent = work.title;
       $("modalMeta").innerHTML = `
+        <span>作者：${escapeHtml(work.author || "匿名闪客")}</span>
         <span>分类：${escapeHtml(CAT_NAME[work.category] || work.category)}</span>
+        ${work.popularity ? `<span>历史人气：${work.popularity.toLocaleString()}</span>` : ""}
         <span>尺寸：${work.width}×${work.height}</span>
         <span>时长：${work.duration} 秒</span>
         <span>大小：${work.sizeKB} KB</span>
@@ -905,8 +912,8 @@
     });
 
     Promise.all([
-      fetch("./catalog.json?v=20261219d").then((r) => r.json()),
-      fetch("./flashempire-history.json?v=20261219d").then((r) => r.json()),
+      fetch("./catalog.json?v=20261219n").then((r) => r.json()),
+      fetch("./flashempire-history.json?v=20261219n").then((r) => r.json()),
     ]).then(([catData, histData]) => {
       allWorks = catData.works || [];
       $("statWorks").textContent = allWorks.length;
